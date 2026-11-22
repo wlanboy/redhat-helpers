@@ -25,15 +25,23 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import List
 
 from envstore import ENV_FILE, get_version, load_environments, save_environments
 
-PYTHON_BINARY_NAMES = ["python3.8", "python3.9", "python3.10", "python3.11",
-                        "python3.12", "python3.13", "python3.14", "python3", "python"]
+PYTHON_BINARY_NAMES = [
+    "python3.8",
+    "python3.9",
+    "python3.10",
+    "python3.11",
+    "python3.12",
+    "python3.13",
+    "python3.14",
+    "python3",
+    "python",
+]
 
 
-def existing_executables(paths: List[str]) -> List[Path]:
+def existing_executables(paths: list[str]) -> list[Path]:
     result = []
     for raw in paths:
         path = Path(raw)
@@ -44,7 +52,7 @@ def existing_executables(paths: List[str]) -> List[Path]:
     return result
 
 
-def dedupe_by_realpath(paths: List[Path]) -> List[Path]:
+def dedupe_by_realpath(paths: list[Path]) -> list[Path]:
     seen = set()
     result = []
     for path in paths:
@@ -59,8 +67,8 @@ def dedupe_by_realpath(paths: List[Path]) -> List[Path]:
     return result
 
 
-def find_java_candidates() -> List[Path]:
-    candidates: List[str] = []
+def find_java_candidates() -> list[Path]:
+    candidates: list[str] = []
 
     which_java = shutil.which("java")
     if which_java:
@@ -74,23 +82,30 @@ def find_java_candidates() -> List[Path]:
     candidates.extend(glob.glob("/usr/lib64/jvm/*/bin/java"))
     candidates.extend(glob.glob("/usr/java/*/bin/java"))
     candidates.extend(glob.glob("/opt/*/jdk*/bin/java"))
-    candidates.extend(glob.glob(str(Path.home() / ".sdkman/candidates/java/*/bin/java")))
+    candidates.extend(
+        glob.glob(str(Path.home() / ".sdkman/candidates/java/*/bin/java"))
+    )
 
     try:
         proc = subprocess.run(
             ["update-alternatives", "--list", "java"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
         )
         if proc.returncode == 0:
-            candidates.extend(line.strip() for line in proc.stdout.splitlines() if line.strip())
+            candidates.extend(
+                line.strip() for line in proc.stdout.splitlines() if line.strip()
+            )
     except (OSError, subprocess.SubprocessError):
         pass
 
     return dedupe_by_realpath(existing_executables(candidates))
 
 
-def find_python_candidates() -> List[Path]:
-    candidates: List[str] = []
+def find_python_candidates() -> list[Path]:
+    candidates: list[str] = []
 
     for name in PYTHON_BINARY_NAMES:
         found = shutil.which(name)
@@ -106,7 +121,7 @@ def find_python_candidates() -> List[Path]:
     return dedupe_by_realpath(existing_executables(candidates))
 
 
-def merge(customs: List[dict], detected: List[dict]) -> List[dict]:
+def merge(customs: list[dict], detected: list[dict]) -> list[dict]:
     merged = list(customs)
     custom_paths = {entry["path"] for entry in customs}
     for entry in detected:
@@ -115,7 +130,7 @@ def merge(customs: List[dict], detected: List[dict]) -> List[dict]:
     return merged
 
 
-def print_summary(label: str, entries: List[dict]) -> None:
+def print_summary(label: str, entries: list[dict]) -> None:
     print()
     print(f"{label}:")
     if not entries:

@@ -24,29 +24,42 @@ und "journalctl --user". Kompatibel zu Python 3.9.
 import argparse
 import subprocess
 import sys
-from typing import Any, Dict, List
+from typing import Any
 
 from helper import list_units
 
 
-def journal_lines(unit: str, priority: str, since: str, limit: int) -> List[str]:
+def journal_lines(unit: str, priority: str, since: str, limit: int) -> list[str]:
     try:
         proc = subprocess.run(
             [
-                "journalctl", "--user", "-u", unit, "-p", priority,
-                "--since", since, "--no-pager", "-n", str(limit),
+                "journalctl",
+                "--user",
+                "-u",
+                unit,
+                "-p",
+                priority,
+                "--since",
+                since,
+                "--no-pager",
+                "-n",
+                str(limit),
             ],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return []
     return [
-        line for line in proc.stdout.splitlines()
+        line
+        for line in proc.stdout.splitlines()
         if line.strip() and not line.strip().startswith("--")
     ]
 
 
-def print_section(title: str, entries: List[Dict[str, Any]]) -> None:
+def print_section(title: str, entries: list[dict[str, Any]]) -> None:
     print()
     print(f"== {title} ({len(entries)}) ==")
     if not entries:
@@ -70,11 +83,14 @@ def main() -> None:
         )
     )
     parser.add_argument(
-        "--since", default="-24 hours",
+        "--since",
+        default="-24 hours",
         help="Zeitraum im journalctl --since Format (Default: '-24 hours')",
     )
     parser.add_argument(
-        "--lines", type=int, default=5,
+        "--lines",
+        type=int,
+        default=5,
         help="Max. Journal-Zeilen pro Unit (Default: 5)",
     )
     args = parser.parse_args()
@@ -95,7 +111,9 @@ def main() -> None:
             failed_units.append({**unit, "lines": err_lines})
             continue
 
-        warn_lines = journal_lines(unit["name"], "warning..warning", args.since, args.lines)
+        warn_lines = journal_lines(
+            unit["name"], "warning..warning", args.since, args.lines
+        )
         if warn_lines:
             warning_units.append({**unit, "lines": warn_lines})
 

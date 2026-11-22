@@ -14,21 +14,24 @@ def unit_dir(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.fixture
-def systemctl(monkeypatch):
+class FakeSystemctl:
     """Ersetzt subprocess.run. failing enthaelt die systemctl-Aktionen
     (z.B. "stop"), die mit Exit-Code 1 enden sollen."""
-    calls = []
-    failing = set()
 
-    def run(args, **kwargs):
-        calls.append(args)
-        returncode = 1 if args[2] in failing else 0
+    def __init__(self):
+        self.calls: list[list[str]] = []
+        self.failing: set[str] = set()
+
+    def __call__(self, args, **kwargs):
+        self.calls.append(args)
+        returncode = 1 if args[2] in self.failing else 0
         return subprocess.CompletedProcess(args, returncode)
 
+
+@pytest.fixture
+def systemctl(monkeypatch):
+    run = FakeSystemctl()
     monkeypatch.setattr(helper.subprocess, "run", run)
-    run.calls = calls
-    run.failing = failing
     return run
 
 
@@ -104,9 +107,7 @@ def test_delete_unit_reports_failed_daemon_reload(unit_dir, systemctl):
 
 def test_run_action_status_adds_no_pager(systemctl):
     assert unithelper.run_action("status", UNIT) is True
-    assert systemctl.calls == [
-        ["systemctl", "--user", "status", UNIT, "--no-pager"]
-    ]
+    assert systemctl.calls == [["systemctl", "--user", "status", UNIT, "--no-pager"]]
 
 
 def test_run_action_failure(systemctl):

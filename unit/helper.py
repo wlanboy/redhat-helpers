@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 helper.py
 
@@ -11,7 +10,7 @@ Kompatibel zu Python 3.9.
 
 import subprocess
 import sys
-from typing import Dict, List, NoReturn
+from typing import NoReturn
 
 
 def error(message: str) -> None:
@@ -23,7 +22,7 @@ def die(message: str, code: int = 1) -> NoReturn:
     sys.exit(code)
 
 
-def list_units(die_code: int = 1) -> List[Dict[str, str]]:
+def list_units(die_code: int = 1) -> list[dict[str, str]]:
     """Listet alle systemd User Units (Type=service) mit Name, Load-,
     Active- und Sub-State sowie Beschreibung auf.
 
@@ -33,10 +32,17 @@ def list_units(die_code: int = 1) -> List[Dict[str, str]]:
     try:
         proc = subprocess.run(
             [
-                "systemctl", "--user", "list-units", "--type=service", "--all",
-                "--no-legend", "--plain",
+                "systemctl",
+                "--user",
+                "list-units",
+                "--type=service",
+                "--all",
+                "--no-legend",
+                "--plain",
             ],
-            capture_output=True, text=True, check=True,
+            capture_output=True,
+            text=True,
+            check=True,
         )
     except FileNotFoundError:
         die("systemctl wurde nicht gefunden.", code=die_code)
@@ -64,11 +70,11 @@ def list_units(die_code: int = 1) -> List[Dict[str, str]]:
     return units
 
 
-def run_systemctl(args: List[str]) -> bool:
+def run_systemctl(args: list[str]) -> bool:
     """Fuehrt einen 'systemctl --user'-Befehl aus. Gibt True bei Erfolg
     (Exit-Code 0) zurueck, sonst False (inkl. Fehlermeldung)."""
     try:
-        result = subprocess.run(["systemctl", "--user"] + args)
+        result = subprocess.run(["systemctl", "--user", *args], check=False)
     except FileNotFoundError:
         error("systemctl wurde nicht gefunden.")
         return False

@@ -34,7 +34,6 @@ Kompatibel zu Python 3.9.
 import argparse
 import sys
 from pathlib import Path
-from typing import List, Optional
 
 from helper import die, error, run_systemctl
 from helper import list_units as _list_units
@@ -43,11 +42,11 @@ ACTIONS = ("start", "stop", "status", "restart", "enable", "disable", "delete")
 UNIT_DIR = Path.home() / ".config" / "systemd" / "user"
 
 
-def list_units() -> List[str]:
+def list_units() -> list[str]:
     return [unit["name"] for unit in _list_units()]
 
 
-def print_units(units: List[str]) -> None:
+def print_units(units: list[str]) -> None:
     print()
     print("Verfuegbare User Units:")
     for i, unit in enumerate(units, start=1):
@@ -55,7 +54,7 @@ def print_units(units: List[str]) -> None:
     print()
 
 
-def parse_selection(raw: str, count: int) -> Optional[List[int]]:
+def parse_selection(raw: str, count: int) -> list[int] | None:
     raw = raw.strip()
     if raw.lower() in ("a", "alle"):
         return list(range(1, count + 1))
@@ -146,7 +145,9 @@ def main() -> None:
 
     print_units(units)
 
-    print("Nummer(n) angeben (z.B. '3' oder '1,4,7'), 'a' fuer alle, 'q' zum Abbrechen.")
+    print(
+        "Nummer(n) angeben (z.B. '3' oder '1,4,7'), 'a' fuer alle, 'q' zum Abbrechen."
+    )
     while True:
         raw = input("Auswahl: ").strip()
         if raw.lower() in ("q", "quit"):

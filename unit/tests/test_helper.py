@@ -12,17 +12,24 @@ short.service        not-found
 """
 
 
+class FakeRun:
+    """Ersetzt subprocess.run und merkt sich die Aufrufe."""
+
+    def __init__(self, returncode=0, stdout="", exc=None):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.exc = exc
+        self.calls: list[list[str]] = []
+
+    def __call__(self, args, **kwargs):
+        self.calls.append(args)
+        if self.exc is not None:
+            raise self.exc
+        return subprocess.CompletedProcess(args, self.returncode, stdout=self.stdout)
+
+
 def fake_run(returncode=0, stdout="", exc=None):
-    calls = []
-
-    def run(args, **kwargs):
-        calls.append(args)
-        if exc is not None:
-            raise exc
-        return subprocess.CompletedProcess(args, returncode, stdout=stdout)
-
-    run.calls = calls
-    return run
+    return FakeRun(returncode, stdout, exc)
 
 
 def test_list_units_parses_systemctl_output(monkeypatch):

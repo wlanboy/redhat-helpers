@@ -20,8 +20,8 @@ Kompatibel zu Python 3.9 (kein match-Statement, keine X | Y Type-Hints).
 
 import shlex
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import List, Optional, Sequence
 
 from envstore import add_entry, get_version, load_environments, save_environments
 from helper import die, error, run_systemctl
@@ -29,10 +29,10 @@ from helper import die, error, run_systemctl
 UNIT_DIR = Path.home() / ".config" / "systemd" / "user"
 
 
-def ask(prompt: str, default: Optional[str] = None, required: bool = False) -> str:
-    suffix = " [{0}]".format(default) if default is not None else ""
+def ask(prompt: str, default: str | None = None, required: bool = False) -> str:
+    suffix = f" [{default}]" if default is not None else ""
     while True:
-        value = input("{0}{1}: ".format(prompt, suffix)).strip()
+        value = input(f"{prompt}{suffix}: ").strip()
         if not value:
             if default is not None:
                 return default
@@ -46,7 +46,7 @@ def ask(prompt: str, default: Optional[str] = None, required: bool = False) -> s
 def ask_yes_no(prompt: str, default: bool = False) -> bool:
     hint = "J/n" if default else "j/N"
     while True:
-        value = input("{0} [{1}]: ".format(prompt, hint)).strip().lower()
+        value = input(f"{prompt} [{hint}]: ").strip().lower()
         if not value:
             return default
         if value in ("j", "ja", "y", "yes"):
@@ -60,12 +60,12 @@ def ask_choice(prompt: str, choices: dict, default: str) -> str:
     print(prompt)
     for key, label in choices.items():
         marker = " (Standard)" if key == default else ""
-        print("  [{0}] {1}{2}".format(key, label, marker))
+        print(f"  [{key}] {label}{marker}")
     while True:
         value = input("Auswahl: ").strip() or default
         if value in choices:
             return value
-        error("Ungueltige Auswahl '{0}'.".format(value))
+        error(f"Ungueltige Auswahl '{value}'.")
 
 
 def ask_existing_path(prompt: str, must_be_file: bool = True) -> Path:
@@ -73,10 +73,10 @@ def ask_existing_path(prompt: str, must_be_file: bool = True) -> Path:
         raw = ask(prompt, required=True)
         path = Path(raw).expanduser()
         if must_be_file and not path.is_file():
-            error("Datei '{0}' existiert nicht.".format(path))
+            error(f"Datei '{path}' existiert nicht.")
             continue
         if not must_be_file and not path.exists():
-            error("Pfad '{0}' existiert nicht.".format(path))
+            error(f"Pfad '{path}' existiert nicht.")
             continue
         return path.resolve()
 
@@ -92,47 +92,49 @@ def ask_jar_path(prompt: str = "Pfad zur JAR-Datei oder zum Ordner") -> Path:
         if path.is_dir():
             jars = sorted(path.glob("*.jar"))
             if not jars:
-                error("Im Ordner '{0}' wurden keine .jar-Dateien gefunden.".format(path))
+                error(f"Im Ordner '{path}' wurden keine .jar-Dateien gefunden.")
                 continue
             if len(jars) == 1:
-                print("Gefunden: {0}".format(jars[0].name))
+                print(f"Gefunden: {jars[0].name}")
                 return jars[0].resolve()
             print()
-            print("Gefundene JAR-Dateien in '{0}':".format(path))
+            print(f"Gefundene JAR-Dateien in '{path}':")
             for i, jar in enumerate(jars, start=1):
-                print("  [{0}] {1}".format(i, jar.name))
+                print(f"  [{i}] {jar.name}")
             while True:
                 choice = ask("Auswahl", default="1", required=True)
                 if choice.isdigit() and 1 <= int(choice) <= len(jars):
                     return jars[int(choice) - 1].resolve()
-                error("Ungueltige Auswahl '{0}'.".format(choice))
+                error(f"Ungueltige Auswahl '{choice}'.")
 
         if path.is_file():
             return path.resolve()
 
-        error("Pfad '{0}' existiert nicht.".format(path))
+        error(f"Pfad '{path}' existiert nicht.")
 
 
-def resolve_binary_path(raw: str, binary_name: str) -> Optional[Path]:
+def resolve_binary_path(raw: str, binary_name: str) -> Path | None:
     path = Path(raw).expanduser()
     if path.is_dir():
         candidate = path / "bin" / binary_name
         if candidate.is_file():
             return candidate.resolve()
-        error("In '{0}' wurde kein 'bin/{1}' gefunden.".format(path, binary_name))
+        error(f"In '{path}' wurde kein 'bin/{binary_name}' gefunden.")
         return None
     if path.is_file():
         return path.resolve()
-    error("'{0}' ist weder ein gueltiges Verzeichnis noch eine Datei.".format(path))
+    error(f"'{path}' ist weder ein gueltiges Verzeichnis noch eine Datei.")
     return None
 
 
-def ask_custom_environment(kind_label: str, env_key: str, binary_name: str, store: dict) -> str:
+def ask_custom_environment(
+    kind_label: str, env_key: str, binary_name: str, store: dict
+) -> str:
     """Fragt nach *_HOME oder direkt nach dem Interpreter-Pfad und bietet an,
     den Pfad fuer kuenftige Laeufe in environments.json zu speichern."""
     while True:
         raw = ask(
-            "{0} (Verzeichnis oder Pfad zur '{1}'-Binary)".format(kind_label, binary_name),
+            f"{kind_label} (Verzeichnis oder Pfad zur '{binary_name}'-Binary)",
             required=True,
         )
         resolved = resolve_binary_path(raw, binary_name)
@@ -144,7 +146,7 @@ def ask_custom_environment(kind_label: str, env_key: str, binary_name: str, stor
         version = get_version(path_str, env_key)
         add_entry(store, env_key, path_str, version, source="custom")
         save_environments(store)
-        print("Gespeichert: {0} ({1})".format(path_str, version))
+        print(f"Gespeichert: {path_str} ({version})")
     return path_str
 
 
@@ -156,16 +158,16 @@ def ask_environment(kind_label: str, env_key: str, binary_name: str) -> str:
 
     if not entries:
         print(
-            "Keine gespeicherten {0}-Installationen gefunden (vorher "
-            "'search_env.py' ausfuehren, um automatisch zu suchen).".format(kind_label)
+            f"Keine gespeicherten {kind_label}-Installationen gefunden (vorher "
+            "'search_env.py' ausfuehren, um automatisch zu suchen)."
         )
         return ask_custom_environment(kind_label, env_key, binary_name, store)
 
     print()
-    print("Gefundene {0}-Installationen:".format(kind_label))
+    print(f"Gefundene {kind_label}-Installationen:")
     for i, entry in enumerate(entries, start=1):
         tag = "custom" if entry.get("source") == "custom" else "gefunden"
-        print("  [{0}] {1}  ({2}, {3})".format(i, entry["path"], entry["version"], tag))
+        print(f"  [{i}] {entry['path']}  ({entry['version']}, {tag})")
     print("  [0] Eigenen Pfad angeben")
 
     while True:
@@ -174,7 +176,7 @@ def ask_environment(kind_label: str, env_key: str, binary_name: str) -> str:
             return ask_custom_environment(kind_label, env_key, binary_name, store)
         if choice.isdigit() and 1 <= int(choice) <= len(entries):
             return entries[int(choice) - 1]["path"]
-        error("Ungueltige Auswahl '{0}'.".format(choice))
+        error(f"Ungueltige Auswahl '{choice}'.")
 
 
 UNIT_NAME_RE_MSG = "Erlaubt sind Buchstaben, Ziffern, '_', '-', '.', '@'."
@@ -188,7 +190,7 @@ def ask_unit_name(default: str) -> str:
         name = ask("Unit-Name (ohne .service)", default=default, required=True)
         if pattern.match(name):
             return name
-        error("Ungueltiger Unit-Name '{0}'. {1}".format(name, UNIT_NAME_RE_MSG))
+        error(f"Ungueltiger Unit-Name '{name}'. {UNIT_NAME_RE_MSG}")
 
 
 def escape_specifiers(value: str) -> str:
@@ -211,32 +213,32 @@ def quote_exec_arg(arg: str, force: bool = False) -> str:
     per Backslash escaped. '$' bleibt unveraendert, damit Variablen aus
     einer EnvironmentFile weiterhin per ${VAR} nutzbar sind."""
     needs_quotes = (
-        force
-        or not arg
-        or any(c.isspace() or c in _QUOTE_TRIGGERS for c in arg)
+        force or not arg or any(c.isspace() or c in _QUOTE_TRIGGERS for c in arg)
     )
     escaped = escape_specifiers(arg)
     if not needs_quotes:
         return escaped
     escaped = escaped.replace("\\", "\\\\").replace('"', '\\"')
-    return '"{0}"'.format(escaped)
+    return f'"{escaped}"'
 
 
-def split_params(raw: str) -> List[str]:
+def split_params(raw: str) -> list[str]:
     """Zerlegt eingegebene Parameter wie eine Shell (Anfuehrungszeichen
     halten Argumente mit Leerzeichen zusammen). Wirft ValueError bei
     unvollstaendigen Anfuehrungszeichen."""
     return shlex.split(raw)
 
 
-def ask_params(prompt: str) -> List[str]:
+def ask_params(prompt: str) -> list[str]:
     while True:
         raw = ask(prompt)
         try:
             return split_params(raw)
         except ValueError as exc:
-            error("Parameter lassen sich nicht zerlegen ({0}). "
-                  "Anfuehrungszeichen pruefen.".format(exc))
+            error(
+                f"Parameter lassen sich nicht zerlegen ({exc}). "
+                "Anfuehrungszeichen pruefen."
+            )
 
 
 def build_exec_start(
@@ -288,7 +290,7 @@ def main() -> None:
     workdir = ask("WorkingDirectory", default=default_workdir, required=True)
     workdir_path = Path(workdir).expanduser()
     if not workdir_path.is_dir():
-        die("WorkingDirectory '{0}' existiert nicht.".format(workdir_path))
+        die(f"WorkingDirectory '{workdir_path}' existiert nicht.")
 
     restart_policy = ask_choice(
         "Restart-Policy:",
@@ -301,9 +303,7 @@ def main() -> None:
     default_name = target.stem
     unit_name = ask_unit_name(default_name)
 
-    default_description = "{0} ({1})".format(
-        target.name, "Java" if is_java else "Python"
-    )
+    default_description = f"{target.name} ({'Java' if is_java else 'Python'})"
     description = ask("Beschreibung", default=default_description, required=True)
 
     exec_start = build_exec_start(
@@ -312,20 +312,20 @@ def main() -> None:
 
     lines = [
         "[Unit]",
-        "Description={0}".format(escape_specifiers(description)),
+        f"Description={escape_specifiers(description)}",
         "After=network-online.target",
         "Wants=network-online.target",
         "",
         "[Service]",
         "Type=simple",
-        "WorkingDirectory={0}".format(escape_specifiers(str(workdir_path.resolve()))),
+        f"WorkingDirectory={escape_specifiers(str(workdir_path.resolve()))}",
     ]
     if env_file:
-        lines.append("EnvironmentFile={0}".format(escape_specifiers(env_file)))
+        lines.append(f"EnvironmentFile={escape_specifiers(env_file)}")
     lines.extend(
         [
-            "ExecStart={0}".format(exec_start),
-            "Restart={0}".format(restart),
+            f"ExecStart={exec_start}",
+            f"Restart={restart}",
             "RestartSec=5",
             "",
             "[Install]",
@@ -336,35 +336,34 @@ def main() -> None:
     unit_content = "\n".join(lines)
 
     print()
-    print("-- Vorschau: {0}.service --".format(unit_name))
+    print(f"-- Vorschau: {unit_name}.service --")
     print(unit_content)
 
-    unit_path = UNIT_DIR / "{0}.service".format(unit_name)
-    if unit_path.exists():
-        if not ask_yes_no(
-            "'{0}' existiert bereits. Ueberschreiben?".format(unit_path), default=False
-        ):
-            print("Abgebrochen.")
-            sys.exit(0)
+    unit_path = UNIT_DIR / f"{unit_name}.service"
+    if unit_path.exists() and not ask_yes_no(
+        f"'{unit_path}' existiert bereits. Ueberschreiben?", default=False
+    ):
+        print("Abgebrochen.")
+        sys.exit(0)
 
     UNIT_DIR.mkdir(parents=True, exist_ok=True)
     unit_path.write_text(unit_content, encoding="utf-8")
     print()
-    print("Unit geschrieben nach: {0}".format(unit_path))
+    print(f"Unit geschrieben nach: {unit_path}")
 
     if ask_yes_no("'systemctl --user daemon-reload' jetzt ausfuehren?", default=True):
         run_systemctl(["daemon-reload"])
 
     if ask_yes_no(
-        "Unit '{0}' jetzt aktivieren und starten (enable --now)?".format(unit_name),
+        f"Unit '{unit_name}' jetzt aktivieren und starten (enable --now)?",
         default=False,
     ):
-        run_systemctl(["enable", "--now", "{0}.service".format(unit_name)])
+        run_systemctl(["enable", "--now", f"{unit_name}.service"])
 
     print()
     print("Fertig.")
-    print("  Status pruefen: systemctl --user status {0}.service".format(unit_name))
-    print("  Logs ansehen:   journalctl --user -u {0}.service -f".format(unit_name))
+    print(f"  Status pruefen: systemctl --user status {unit_name}.service")
+    print(f"  Logs ansehen:   journalctl --user -u {unit_name}.service -f")
 
 
 if __name__ == "__main__":
@@ -373,5 +372,3 @@ if __name__ == "__main__":
     except (KeyboardInterrupt, EOFError):
         print()
         die("Abgebrochen.")
-
-
