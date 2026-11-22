@@ -71,8 +71,15 @@ def read_csv(path: Path) -> list:
         return list(csv.DictReader(file, delimiter=";"))
 
 
-def want_rights(expected: list, owners: dict, stage: str, old: str, new: str,
-                after_add: bool, migrated) -> dict:
+def want_rights(
+    expected: list,
+    owners: dict,
+    stage: str,
+    old: str,
+    new: str,
+    after_add: bool,
+    migrated,
+) -> dict:
     """Erwartete Rechte je ACL {(pfad, clientid): recht}.
 
     owners: {pfad: besitzer} aus acls.csv. Wo ALT Besitzer der ACL ist,
@@ -95,7 +102,9 @@ def want_rights(expected: list, owners: dict, stage: str, old: str, new: str,
         else:
             grant(path, clientid, perm)
             if stage == "added" and clientid == old:
-                grant(path, new, perm | admin)  # NEU bekommt zusätzlich die Rechte von ALT
+                grant(
+                    path, new, perm | admin
+                )  # NEU bekommt zusätzlich die Rechte von ALT
     return rights
 
 
@@ -107,7 +116,9 @@ def check_added(before: Acl, after: Acl, old: str, new: str) -> list:
         errors.append(f"außer den Einträgen von {new} hat sich etwas geändert")
     perms = entries_of(after, new)
     if len(perms) > 1:
-        errors.append(f"{new} steht {len(perms)}-mal als Eintrag da, erwartet höchstens einmal")
+        errors.append(
+            f"{new} steht {len(perms)}-mal als Eintrag da, erwartet höchstens einmal"
+        )
     return errors
 
 
@@ -126,21 +137,37 @@ def check_replaced(before: Acl, after: Acl, old: str, new: str) -> list:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
-    parser.add_argument("--stage", choices=["added", "replaced", "restored"], required=True)
+    parser.add_argument(
+        "--stage", choices=["added", "replaced", "restored"], required=True
+    )
     parser.add_argument("--old", help="clientid vor der Migration")
     parser.add_argument("--new", help="clientid nach der Migration")
-    parser.add_argument("--after-add", action="store_true",
-                        help="--stage replaced nach Phase 1 (add): NEU behält den Eintrag aus Phase 1")
-    parser.add_argument("--accounts", action="store_true",
-                        help="add/replace liefen mit --accounts: auch Accounts sind migriert")
-    parser.add_argument("--base-dir", default=os.environ.get("BASE_DIR", "/fs"),
-                        help="Basisordner der Testdaten (Default: $BASE_DIR oder /fs)")
+    parser.add_argument(
+        "--after-add",
+        action="store_true",
+        help="--stage replaced nach Phase 1 (add): NEU behält den Eintrag aus Phase 1",
+    )
+    parser.add_argument(
+        "--accounts",
+        action="store_true",
+        help="add/replace liefen mit --accounts: auch Accounts sind migriert",
+    )
+    parser.add_argument(
+        "--base-dir",
+        default=os.environ.get("BASE_DIR", "/fs"),
+        help="Basisordner der Testdaten (Default: $BASE_DIR oder /fs)",
+    )
     parser.add_argument("--acls", type=Path, required=True, help="acls.csv von test.sh")
-    parser.add_argument("--expected", type=Path, required=True, help="expected.csv von test.sh")
+    parser.add_argument(
+        "--expected", type=Path, required=True, help="expected.csv von test.sh"
+    )
     parser.add_argument("--db", type=Path, required=True, help="DB von collect --live")
-    parser.add_argument("--permissions", metavar="DATEI",
-                        help="Rechte-Tabelle wie bei hdfs-acl (Default: $HDFS_ACL_PERMISSIONS, "
-                             "sonst permissions.json neben der DB, sonst eingebaut)")
+    parser.add_argument(
+        "--permissions",
+        metavar="DATEI",
+        help="Rechte-Tabelle wie bei hdfs-acl (Default: $HDFS_ACL_PERMISSIONS, "
+        "sonst permissions.json neben der DB, sonst eingebaut)",
+    )
     args = parser.parse_args()
     activate(find_permissions(args.permissions, args.db))
     if args.stage != "restored" and not (args.old and args.new):
@@ -148,8 +175,12 @@ def main() -> int:
 
     con = sqlite3.connect(args.db)
     actual_acl = dict(con.execute("SELECT path, acl FROM node"))
-    actual_rights = {(path, clientid): perm
-                     for path, clientid, perm in con.execute("SELECT path, clientid, perm FROM rights")}
+    actual_rights = {
+        (path, clientid): perm
+        for path, clientid, perm in con.execute(
+            "SELECT path, clientid, perm FROM rights"
+        )
+    }
 
     errors = []
     prefix = args.base_dir.rstrip("/") + "/"
@@ -161,8 +192,15 @@ def main() -> int:
     # Rechte je ACL
     acls = read_csv(args.acls)
     owners = {row["path"]: Acl.parse(row["acl"]).owner for row in acls if row["acl"]}
-    wanted = want_rights(read_csv(args.expected), owners, args.stage, args.old, args.new, args.after_add,
-                         migrated)
+    wanted = want_rights(
+        read_csv(args.expected),
+        owners,
+        args.stage,
+        args.old,
+        args.new,
+        args.after_add,
+        migrated,
+    )
     for key in sorted(wanted.keys() | actual_rights.keys()):
         want, got = wanted.get(key), actual_rights.get(key)
         if want != got:
@@ -177,11 +215,17 @@ def main() -> int:
             continue
         after = actual_acl[path]
         # before is None: ohne ACL kann ALT nicht drinstehen (so auch für pyright klar)
-        if (args.stage == "restored" or before is None or args.old not in principals(before)
-                or not migrated(path)):
+        if (
+            args.stage == "restored"
+            or before is None
+            or args.old not in principals(before)
+            or not migrated(path)
+        ):
             unchanged += 1
             if after != before:
-                errors.append(f"{path}: hätte sich nicht ändern dürfen, {before!r} -> {after!r}")
+                errors.append(
+                    f"{path}: hätte sich nicht ändern dürfen, {before!r} -> {after!r}"
+                )
             continue
         touched += 1
         if after is None or after == before:
@@ -193,8 +237,10 @@ def main() -> int:
         acl_before, acl_after = Acl.parse(before), Acl.parse(after)
         owned += acl_before.owner == args.old
         check = check_added if args.stage == "added" else check_replaced
-        errors += [f"{path}: {error}, {before!r} -> {after!r}"
-                   for error in check(acl_before, acl_after, args.old, args.new)]
+        errors += [
+            f"{path}: {error}, {before!r} -> {after!r}"
+            for error in check(acl_before, acl_after, args.old, args.new)
+        ]
 
     def paths_of(rights: dict, clientid: str) -> int:
         return sum(c == clientid for _, c in rights)
@@ -202,14 +248,24 @@ def main() -> int:
     if args.stage == "restored":
         print(f"  {unchanged} Pfade, {len(actual_rights)} Rechte verglichen")
     else:
-        print(f"  {touched} ACLs mit {args.old} (davon {owned}-mal Besitzer), "
-              f"{unchanged} Pfade ohne {args.old} oder nicht migriert unverändert")
-        print(f"  {args.old} steht in {paths_of(actual_rights, args.old)} ACLs "
-              f"(erwartet {paths_of(wanted, args.old)}), "
-              f"{args.new} an {paths_of(actual_rights, args.new)} (erwartet {paths_of(wanted, args.new)})")
-        owners = {clientid: sum(Acl.parse(a).owner == clientid for a in actual_acl.values() if a)
-                  for clientid in (args.old, args.new)}
-        print(f"  Besitzer: {args.old} an {owners[args.old]} ACLs, {args.new} an {owners[args.new]}")
+        print(
+            f"  {touched} ACLs mit {args.old} (davon {owned}-mal Besitzer), "
+            f"{unchanged} Pfade ohne {args.old} oder nicht migriert unverändert"
+        )
+        print(
+            f"  {args.old} steht in {paths_of(actual_rights, args.old)} ACLs "
+            f"(erwartet {paths_of(wanted, args.old)}), "
+            f"{args.new} an {paths_of(actual_rights, args.new)} (erwartet {paths_of(wanted, args.new)})"
+        )
+        owners = {
+            clientid: sum(
+                Acl.parse(a).owner == clientid for a in actual_acl.values() if a
+            )
+            for clientid in (args.old, args.new)
+        }
+        print(
+            f"  Besitzer: {args.old} an {owners[args.old]} ACLs, {args.new} an {owners[args.new]}"
+        )
     for error in errors[:50]:
         print(f"  FEHLER {error}", file=sys.stderr)
     if len(errors) > 50:

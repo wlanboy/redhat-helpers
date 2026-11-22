@@ -41,8 +41,15 @@ class DescribeParseTest(unittest.TestCase):
         self.assertEqual(Permissions().describe(3), "")
 
     def test_parse(self):
-        for value, mask in (("3", 3), ("READ", 1), ("read_write", 3), ("READ|16", 17),
-                            ("READ_WRITE, 16", 19), ("admin", 19), (16, 16)):
+        for value, mask in (
+            ("3", 3),
+            ("READ", 1),
+            ("read_write", 3),
+            ("READ|16", 17),
+            ("READ_WRITE, 16", 19),
+            ("admin", 19),
+            (16, 16),
+        ):
             with self.subTest(value=value):
                 self.assertEqual(DEFAULT.parse(value), mask)
 
@@ -64,7 +71,7 @@ class LoadTest(unittest.TestCase):
     def test_invalid(self):
         for data in (
             [],
-            {"permisions": {}},                      # Tippfehler im Schlüssel
+            {"permisions": {}},  # Tippfehler im Schlüssel
             {"permissions": {"R": 0}},
             {"permissions": {"R": True}},
             {"permissions": {"R": "1"}},
@@ -86,10 +93,14 @@ class LoadTest(unittest.TestCase):
                 self.assertEqual(find(None, db).admin, 4)
                 other = Path(tmp) / "other.json"
                 other.write_text(json.dumps({"admin": 8}))
-                with mock.patch.dict("os.environ", {"HDFS_ACL_PERMISSIONS": str(other)}):
+                with mock.patch.dict(
+                    "os.environ", {"HDFS_ACL_PERMISSIONS": str(other)}
+                ):
                     self.assertEqual(find(None, db).admin, 8)
                     # --permissions schlägt die Umgebung
-                    self.assertEqual(find(str(Path(tmp) / "permissions.json"), db).admin, 4)
+                    self.assertEqual(
+                        find(str(Path(tmp) / "permissions.json"), db).admin, 4
+                    )
 
     def test_broken_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -109,7 +120,9 @@ class ActiveTableTest(unittest.TestCase):
         self.addCleanup(activate, DEFAULT)
 
     def test_owner_perm(self):
-        self.assertEqual(Acl.parse("@a|@b=1").client_rights(), {"@b": (1, False), "@a": (7, True)})
+        self.assertEqual(
+            Acl.parse("@a|@b=1").client_rights(), {"@b": (1, False), "@a": (7, True)}
+        )
 
     def test_add_uses_admin(self):
         changes, _ = plan_add({"/fs/a": "@old|@x=1"}, "@old", "@new")
@@ -123,8 +136,14 @@ class CommandTest(unittest.TestCase):
         self.addCleanup(activate, DEFAULT)
         self.dir = Path(tmp.name)
         self.db = self.dir / "hdfs-acl.db"
-        save(self.db, "/fs", "user.acl", 2, "test",
-             {"/fs/a": "@client1|@client2=1,@client3=19", "/fs/a/c": None})
+        save(
+            self.db,
+            "/fs",
+            "user.acl",
+            2,
+            "test",
+            {"/fs/a": "@client1|@client2=1,@client3=19", "/fs/a/c": None},
+        )
 
     def run_main(self, *argv: str) -> tuple:
         out, err = io.StringIO(), io.StringIO()
@@ -133,7 +152,9 @@ class CommandTest(unittest.TestCase):
         return rc, out.getvalue(), err.getvalue()
 
     def test_search_by_name(self):
-        rc, out, _ = self.run_main("search", "@*", "--has-bits", "ADMIN", "--format", "csv")
+        rc, out, _ = self.run_main(
+            "search", "@*", "--has-bits", "ADMIN", "--format", "csv"
+        )
         self.assertEqual(rc, 0)
         self.assertIn("/fs/a;@client3;19;ADMIN;0;", out)
         self.assertIn("/fs/a;@client1;19;ADMIN;1;", out)  # Besitzer hat 19

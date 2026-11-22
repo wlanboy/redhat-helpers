@@ -54,8 +54,10 @@ def owner_id(value: str) -> str:
     if value.startswith("."):
         return group_id(value)
     if value.startswith("#"):
-        raise UsageError(f"'{value}': Gruppen beginnen mit '.' und vollem DN, "
-                         "z. B. .cn=admins,ou=groups,dc=firma.")
+        raise UsageError(
+            f"'{value}': Gruppen beginnen mit '.' und vollem DN, "
+            "z. B. .cn=admins,ou=groups,dc=firma."
+        )
     return client_id(value)
 
 
@@ -66,8 +68,10 @@ def selected_accounts(args: argparse.Namespace) -> set | None:
     base = base_dir(args.base_dir)
     selected = set()
     for value in args.account:
-        path = value.rstrip("/") if value.startswith("/") else f"{base}/{value.strip('/')}"
-        rest = path[len(base) + 1:] if path.startswith(base + "/") else ""
+        path = (
+            value.rstrip("/") if value.startswith("/") else f"{base}/{value.strip('/')}"
+        )
+        rest = path[len(base) + 1 :] if path.startswith(base + "/") else ""
         if not rest or "/" in rest:
             raise UsageError(f"--account {value}: kein Account direkt unter {base}.")
         selected.add(path)
@@ -92,7 +96,7 @@ def migration_scope(args: argparse.Namespace, nodes: dict) -> dict:
     for path, raw in nodes.items():
         if not path.startswith(prefix):
             continue
-        account, _, rest = path[len(prefix):].partition("/")
+        account, _, rest = path[len(prefix) :].partition("/")
         if not rest and not args.accounts:
             continue
         if selected is not None and prefix + account not in selected:
@@ -112,15 +116,23 @@ def refresh(args: argparse.Namespace, hdfs: Hdfs) -> tuple:
         nodes = hdfs.read_acls(base, args.attr, args.depth)
         source = "live"
     else:
-        image = Path(args.fsimage) if args.fsimage else find_fsimage(Path(args.db).resolve().parent)
+        image = (
+            Path(args.fsimage)
+            if args.fsimage
+            else find_fsimage(Path(args.db).resolve().parent)
+        )
         nodes = hdfs.read_fsimage(image, base, args.attr, args.depth)
-        stamp = datetime.fromtimestamp(image.stat().st_mtime).isoformat(timespec="seconds")
+        stamp = datetime.fromtimestamp(image.stat().st_mtime).isoformat(
+            timespec="seconds"
+        )
         source = f"{image.name} (Datei vom {stamp})"
     if not nodes:
         raise HdfsError(f"Unter {base} wurden keine Pfade gefunden.")
     save(Path(args.db), base, args.attr, args.depth, source, nodes)
     with_acl = sum(raw is not None for raw in nodes.values())
-    info(f"{len(nodes)} Pfade, {with_acl} mit {args.attr}, aus {source} gespeichert in {args.db}")
+    info(
+        f"{len(nodes)} Pfade, {with_acl} mit {args.attr}, aus {source} gespeichert in {args.db}"
+    )
     return nodes, source
 
 
@@ -141,8 +153,10 @@ def recheck(args: argparse.Namespace, hdfs: Hdfs, nodes: dict, paths: list) -> d
             nodes[path] = live[path]
         else:
             nodes.pop(path, None)  # gelöscht: nicht anfassen (andere Fehler brechen ab)
-    info(f"{len(paths)} betroffene Pfade live nachgelesen: {changed} seitdem geändert, "
-         f"{len(paths) - len(live)} gelöscht")
+    info(
+        f"{len(paths)} betroffene Pfade live nachgelesen: {changed} seitdem geändert, "
+        f"{len(paths) - len(live)} gelöscht"
+    )
     return nodes
 
 
@@ -152,15 +166,23 @@ def show_changes(changes: list) -> None:
     for change in changes:
         print(change.path)
         print(f"  alt: {change.old if change.old is not None else '(kein Attribut)'}")
-        print(f"  neu: {change.new if change.new is not None else '(Attribut entfernen)'}")
+        print(
+            f"  neu: {change.new if change.new is not None else '(Attribut entfernen)'}"
+        )
     if changes:
         print(f"{len(changes)} Pfade betroffen.")
     else:
         print("Keine Änderungen nötig.")
 
 
-def execute(args: argparse.Namespace, hdfs: Hdfs, label: str, changes: list,
-            nodes: dict, source: str) -> int:
+def execute(
+    args: argparse.Namespace,
+    hdfs: Hdfs,
+    label: str,
+    changes: list,
+    nodes: dict,
+    source: str,
+) -> int:
     """Gemeinsamer Ablauf aller ändernden Kommandos.
 
     Ohne --apply endet er nach der Anzeige (Dry-Run). Mit --generate DATEI:
@@ -177,11 +199,16 @@ def execute(args: argparse.Namespace, hdfs: Hdfs, label: str, changes: list,
         # Backup auch hier: wer das Skript ausführt, kann danach mit restore zurück
         backup = write_backup(Path(args.db), label, changes)
         script = Path(args.generate)
-        write_script(script, changes, args.attr, [
-            f"hdfs-acl {label}: {len(changes)} Pfade, erzeugt {datetime.now().isoformat(timespec='seconds')}",
-            f"geplant auf: {source}",
-            f"zurückdrehen: uv run main.py restore {backup} --apply",
-        ])
+        write_script(
+            script,
+            changes,
+            args.attr,
+            [
+                f"hdfs-acl {label}: {len(changes)} Pfade, erzeugt {datetime.now().isoformat(timespec='seconds')}",
+                f"geplant auf: {source}",
+                f"zurückdrehen: uv run main.py restore {backup} --apply",
+            ],
+        )
         print(f"Backup: {backup}  (zurückdrehen mit: restore {backup})")
         print(f"Skript: {script}  (nichts geschrieben, Skript prüfen und ausführen)")
         return 0
@@ -207,7 +234,14 @@ def execute(args: argparse.Namespace, hdfs: Hdfs, label: str, changes: list,
         actual = repr(live[change.path]) if change.path in live else "(nicht lesbar)"
         print(f"Fehler: {change.path} hat nach dem Schreiben {actual}", file=sys.stderr)
     nodes.update(live)
-    save(Path(args.db), base_dir(args.base_dir), args.attr, args.depth, f"{source} + {label}", nodes)
+    save(
+        Path(args.db),
+        base_dir(args.base_dir),
+        args.attr,
+        args.depth,
+        f"{source} + {label}",
+        nodes,
+    )
     if errors or mismatches:
         return 1
     print(f"OK: {len(changes)} Pfade geändert und geprüft.")
@@ -222,7 +256,9 @@ def cmd_collect(args: argparse.Namespace) -> int:
     con = sqlite3.connect(args.db)
     clients = con.execute("SELECT COUNT(DISTINCT clientid) FROM rights").fetchone()[0]
     print(f"{clients} clientids in ACLs.")
-    problems = con.execute("SELECT path, problems FROM node WHERE problems IS NOT NULL").fetchall()
+    problems = con.execute(
+        "SELECT path, problems FROM node WHERE problems IS NOT NULL"
+    ).fetchall()
     for path, problem in sorted(problems, key=lambda r: natural_key(r[0])):
         print(f"Warnung: {path}: {problem}")
     return 0
@@ -235,7 +271,9 @@ def cmd_search(args: argparse.Namespace) -> int:
     found = con.execute(
         """SELECT r.path, r.clientid, r.perm, r.owner, n.acl
            FROM rights r JOIN node n ON n.path = r.path
-           WHERE r.clientid GLOB ?""", (pattern,))
+           WHERE r.clientid GLOB ?""",
+        (pattern,),
+    )
     # --perm/--has-bits als Zahl oder Namen aus der Rechte-Tabelle
     table = active()
     exact = table.parse(args.perm) if args.perm is not None else None
@@ -256,12 +294,14 @@ def cmd_clients(args: argparse.Namespace) -> int:
     # perms: wie oft welche Maske vorkommt, z. B. "1:12 3:40 19:2"
     perms = {}
     for clientid, perm, count in con.execute(
-            "SELECT clientid, perm, COUNT(*) FROM rights GROUP BY clientid, perm ORDER BY perm"):
+        "SELECT clientid, perm, COUNT(*) FROM rights GROUP BY clientid, perm ORDER BY perm"
+    ):
         perms.setdefault(clientid, []).append(f"{perm}:{count}")
     rows = [
         (clientid, paths, " ".join(perms[clientid]), owner)
         for clientid, paths, owner in con.execute(
-            "SELECT clientid, COUNT(*), SUM(owner) FROM rights GROUP BY clientid")
+            "SELECT clientid, COUNT(*), SUM(owner) FROM rights GROUP BY clientid"
+        )
     ]
     rows.sort(key=lambda r: natural_key(r[0]))
     output(["clientid", "acls", "perms", "owner"], rows, args.format)
@@ -272,15 +312,46 @@ def cmd_count(args: argparse.Namespace) -> int:
     con = open_db(Path(args.db))
     queries = [
         ("paths", "alle eingesammelten Pfade", "SELECT COUNT(*) FROM node"),
-        ("paths_with_acl", "Pfade mit ACL", "SELECT COUNT(*) FROM node WHERE acl IS NOT NULL"),
-        ("paths_with_problems", "ACLs mit Formatfehlern",
-         "SELECT COUNT(*) FROM node WHERE problems IS NOT NULL"),
-        ("entries", "ACL-Einträge inkl. Besitzer (Tabelle entry)", "SELECT COUNT(*) FROM entry"),
-        ("entries_client", "davon clientids", "SELECT COUNT(*) FROM entry WHERE kind = 'client'"),
-        ("entries_group", "davon Gruppen", "SELECT COUNT(*) FROM entry WHERE kind = 'group'"),
-        ("entries_owner", "davon Besitzer", "SELECT COUNT(*) FROM entry WHERE owner = 1"),
-        ("rights", "Rechte Pfad/clientid (Tabelle rights)", "SELECT COUNT(*) FROM rights"),
-        ("clientids", "clientids in ACLs", "SELECT COUNT(DISTINCT clientid) FROM rights"),
+        (
+            "paths_with_acl",
+            "Pfade mit ACL",
+            "SELECT COUNT(*) FROM node WHERE acl IS NOT NULL",
+        ),
+        (
+            "paths_with_problems",
+            "ACLs mit Formatfehlern",
+            "SELECT COUNT(*) FROM node WHERE problems IS NOT NULL",
+        ),
+        (
+            "entries",
+            "ACL-Einträge inkl. Besitzer (Tabelle entry)",
+            "SELECT COUNT(*) FROM entry",
+        ),
+        (
+            "entries_client",
+            "davon clientids",
+            "SELECT COUNT(*) FROM entry WHERE kind = 'client'",
+        ),
+        (
+            "entries_group",
+            "davon Gruppen",
+            "SELECT COUNT(*) FROM entry WHERE kind = 'group'",
+        ),
+        (
+            "entries_owner",
+            "davon Besitzer",
+            "SELECT COUNT(*) FROM entry WHERE owner = 1",
+        ),
+        (
+            "rights",
+            "Rechte Pfad/clientid (Tabelle rights)",
+            "SELECT COUNT(*) FROM rights",
+        ),
+        (
+            "clientids",
+            "clientids in ACLs",
+            "SELECT COUNT(DISTINCT clientid) FROM rights",
+        ),
     ]
     rows = [(name, con.execute(sql).fetchone()[0], text) for name, text, sql in queries]
     output(["name", "count", "description"], rows, args.format)
@@ -296,7 +367,9 @@ def rights_suffix(perm: int) -> str:
 def cmd_show(args: argparse.Namespace) -> int:
     con = open_db(Path(args.db))
     path = args.path.rstrip("/")
-    row = con.execute("SELECT acl, problems FROM node WHERE path = ?", (path,)).fetchone()
+    row = con.execute(
+        "SELECT acl, problems FROM node WHERE path = ?", (path,)
+    ).fetchone()
     if row is None:
         raise UsageError(f"{path} ist nicht eingesammelt.")
     acl, problems = row
@@ -306,12 +379,21 @@ def cmd_show(args: argparse.Namespace) -> int:
         print(f"Warnung: {problems}")
     if acl is None:
         return 0
-    rights = con.execute("SELECT clientid, perm, owner FROM rights WHERE path = ?", (path,)).fetchall()
+    rights = con.execute(
+        "SELECT clientid, perm, owner FROM rights WHERE path = ?", (path,)
+    ).fetchall()
     rights.sort(key=lambda r: natural_key(r[0]))
-    print("Rechte:  " + (", ".join(
-        f"{clientid}={perm}{rights_suffix(perm)}" + (" (Besitzer)" if owner else "")
-        for clientid, perm, owner in rights
-    ) or "keine clientid"))
+    print(
+        "Rechte:  "
+        + (
+            ", ".join(
+                f"{clientid}={perm}{rights_suffix(perm)}"
+                + (" (Besitzer)" if owner else "")
+                for clientid, perm, owner in rights
+            )
+            or "keine clientid"
+        )
+    )
     return 0
 
 
@@ -367,14 +449,18 @@ def remove_request(args: argparse.Namespace) -> tuple:
     clientid = client_id(args.clientid)
     new_owner = owner_id(args.new_owner) if args.new_owner else None
     if new_owner == clientid:
-        raise UsageError(f"--new-owner {new_owner} ist die clientid, die entfernt werden soll.")
+        raise UsageError(
+            f"--new-owner {new_owner} ist die clientid, die entfernt werden soll."
+        )
     return clientid, new_owner
 
 
 def report_owned(clientid: str, owned: list) -> None:
     """remove: Pfade, an denen clientid Besitzer ist und die ohne --new-owner bleiben."""
-    print(f"Übersprungen: {clientid} ist Besitzer von {len(owned)} Pfaden (--new-owner angeben):",
-          file=sys.stderr)
+    print(
+        f"Übersprungen: {clientid} ist Besitzer von {len(owned)} Pfaden (--new-owner angeben):",
+        file=sys.stderr,
+    )
     for path in sorted(owned, key=natural_key):
         print(f"  {path}", file=sys.stderr)
 
@@ -396,8 +482,12 @@ def cmd_replace(args: argparse.Namespace) -> int:
     old, new = replace_request(args)
     hdfs = Hdfs(args.parallel, args.hadoop_version)
     nodes, origin = refresh(args, hdfs)
-    nodes = recheck(args, hdfs, nodes,
-                    [c.path for c in plan_replace(migration_scope(args, nodes), old, new)])
+    nodes = recheck(
+        args,
+        hdfs,
+        nodes,
+        [c.path for c in plan_replace(migration_scope(args, nodes), old, new)],
+    )
     changes = plan_replace(migration_scope(args, nodes), old, new)
     if not changes:
         print(f"{old} steht in keiner ACL{scope_note(args)}.")
@@ -430,7 +520,10 @@ def cmd_restore(args: argparse.Namespace) -> int:
     changes, conflicts = plan_restore(nodes, backup, args.force)
     rc = execute(args, hdfs, "restore", changes, nodes, origin)
     if conflicts:
-        print(f"Übersprungen ({len(conflicts)}, mit --force trotzdem zurücksetzen):", file=sys.stderr)
+        print(
+            f"Übersprungen ({len(conflicts)}, mit --force trotzdem zurücksetzen):",
+            file=sys.stderr,
+        )
         for conflict in conflicts:
             print(f"  {conflict}", file=sys.stderr)
         return rc or 2
@@ -479,7 +572,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
                 write_changes(file, changes)
         else:
             target = write_backup(Path(args.db), label, changes, kind="plan")
-        print(f"Plan: {target}  (Stand der DB vom {meta['collected_at']}, nichts geschrieben)")
+        print(
+            f"Plan: {target}  (Stand der DB vom {meta['collected_at']}, nichts geschrieben)"
+        )
     if owned:
         report_owned(owner, owned)
         return 2

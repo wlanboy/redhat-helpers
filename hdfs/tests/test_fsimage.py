@@ -1,4 +1,5 @@
 """Tests für hdfs.fsimage: XML von "hdfs oiv -p XML" lesen, Pfade zusammensetzen."""
+
 from __future__ import annotations
 
 import io
@@ -15,13 +16,20 @@ from hdfs.fsimage import ROOT_ID, find_fsimage, parse_fsimage_xml, unmangle
 def inode(inode_id: int, name: str, kind: str = "DIRECTORY", acl: str = "") -> str:
     xattrs = ""
     if acl:
-        xattrs = (f"<xattrs><xattr><ns>USER</ns><name>acl</name><val>{acl}</val></xattr>"
-                  "<xattr><ns>USER</ns><name>other</name><val>x</val></xattr></xattrs>")
+        xattrs = (
+            f"<xattrs><xattr><ns>USER</ns><name>acl</name><val>{acl}</val></xattr>"
+            "<xattr><ns>USER</ns><name>other</name><val>x</val></xattr></xattrs>"
+        )
     return f"<inode><id>{inode_id}</id><type>{kind}</type><name>{name}</name>{xattrs}</inode>"
 
 
-def fsimage(inodes: list, dirs: dict, refs: Sequence[int] = (), ref_children: dict | None = None,
-            extra: str = "") -> bytes:
+def fsimage(
+    inodes: list,
+    dirs: dict,
+    refs: Sequence[int] = (),
+    ref_children: dict | None = None,
+    extra: str = "",
+) -> bytes:
     """Minimales oiv-XML: dirs = {parent: [kinder]}, ref_children = {parent: [index in refs]}."""
     ref_children = ref_children or {}
     directories = "".join(
@@ -29,12 +37,15 @@ def fsimage(inodes: list, dirs: dict, refs: Sequence[int] = (), ref_children: di
         + "".join(f"<child>{c}</child>" for c in dirs.get(parent, []))
         + "".join(f"<refChild>{r}</refChild>" for r in ref_children.get(parent, []))
         + "</directory>"
-        for parent in sorted(set(dirs) | set(ref_children)))
+        for parent in sorted(set(dirs) | set(ref_children))
+    )
     return (
-        "<?xml version=\"1.0\"?>\n<fsimage><version><layoutVersion>-66</layoutVersion></version>\n"
+        '<?xml version="1.0"?>\n<fsimage><version><layoutVersion>-66</layoutVersion></version>\n'
         "<NameSection><namespaceId>1</namespaceId></NameSection>\n"
         f"<INodeSection><lastInodeId>99999</lastInodeId><numInodes>{len(inodes)}</numInodes>\n"
-        + "\n".join(inodes) + extra + "\n</INodeSection>\n"
+        + "\n".join(inodes)
+        + extra
+        + "\n</INodeSection>\n"
         "<INodeReferenceSection>"
         + "".join(f"<ref><referredId>{r}</referredId><name></name></ref>" for r in refs)
         + "</INodeReferenceSection>\n"
@@ -56,25 +67,39 @@ INODES = [
     inode(16392, "account2"),
     inode(16393, "other", acl="@x|"),
 ]
-DIRS = {ROOT_ID: [16386, 16393], 16386: [16387, 16392], 16387: [16388, 16389, 16390], 16388: [16391]}
+DIRS = {
+    ROOT_ID: [16386, 16393],
+    16386: [16387, 16392],
+    16387: [16388, 16389, 16390],
+    16388: [16391],
+}
 
 
-def parse(data: bytes, base: str = "/fs", attr: str = "user.acl", depth: int = 2) -> dict:
+def parse(
+    data: bytes, base: str = "/fs", attr: str = "user.acl", depth: int = 2
+) -> dict:
     return parse_fsimage_xml(io.BytesIO(data), base, attr, depth)
 
 
 class ParseFsimageTest(unittest.TestCase):
     def test_paths_and_acls(self):
-        self.assertEqual(parse(fsimage(INODES, DIRS)), {
-            "/fs/account1": "@client1|@client2=3",
-            "/fs/account2": None,
-            "/fs/account1/container1": "@client4|cn=doc,ou=x",
-            "/fs/account1/container2": None,
-        })
+        self.assertEqual(
+            parse(fsimage(INODES, DIRS)),
+            {
+                "/fs/account1": "@client1|@client2=3",
+                "/fs/account2": None,
+                "/fs/account1/container1": "@client4|cn=doc,ou=x",
+                "/fs/account1/container2": None,
+            },
+        )
 
     def test_depth(self):
-        self.assertEqual(set(parse(fsimage(INODES, DIRS), depth=1)), {"/fs/account1", "/fs/account2"})
-        self.assertIn("/fs/account1/container1/tief", parse(fsimage(INODES, DIRS), depth=3))
+        self.assertEqual(
+            set(parse(fsimage(INODES, DIRS), depth=1)), {"/fs/account1", "/fs/account2"}
+        )
+        self.assertIn(
+            "/fs/account1/container1/tief", parse(fsimage(INODES, DIRS), depth=3)
+        )
 
     def test_other_attr(self):
         nodes = parse(fsimage(INODES, DIRS), attr="user.other")
@@ -91,11 +116,17 @@ class ParseFsimageTest(unittest.TestCase):
     def test_ref_child(self):
         # account2 nur über eine Referenz eingehängt (umbenannt unter Snapshot)
         dirs = {ROOT_ID: [16386], 16386: [16387]}
-        nodes = parse(fsimage(INODES, dirs, refs=[16392], ref_children={16386: [0]}), depth=1)
+        nodes = parse(
+            fsimage(INODES, dirs, refs=[16392], ref_children={16386: [0]}), depth=1
+        )
         self.assertEqual(set(nodes), {"/fs/account1", "/fs/account2"})
 
     def test_mangled_name_and_value(self):
-        inodes = [inode(ROOT_ID, ""), inode(16386, "fs"), inode(16387, "a\\005c;b", acl="@c|\\0001;")]
+        inodes = [
+            inode(ROOT_ID, ""),
+            inode(16386, "fs"),
+            inode(16387, "a\\005c;b", acl="@c|\\0001;"),
+        ]
         nodes = parse(fsimage(inodes, {ROOT_ID: [16386], 16386: [16387]}), depth=1)
         self.assertEqual(nodes, {"/fs/a\\b": "@c|\x01"})
 
@@ -123,7 +154,13 @@ class HelpersTest(unittest.TestCase):
             folder = Path(tmp)
             with self.assertRaises(UsageError):
                 find_fsimage(folder)
-            for name in ("fsimage_9", "fsimage_10", "fsimage_10.md5", "fsimage_11.ckpt", "fsimage_x"):
+            for name in (
+                "fsimage_9",
+                "fsimage_10",
+                "fsimage_10.md5",
+                "fsimage_11.ckpt",
+                "fsimage_x",
+            ):
                 (folder / name).touch()
             self.assertEqual(find_fsimage(folder).name, "fsimage_10")
 

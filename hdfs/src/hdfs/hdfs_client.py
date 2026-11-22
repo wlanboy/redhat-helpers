@@ -58,7 +58,9 @@ def java_major(home: Path) -> int | None:
         return None
     # "java -version" schreibt nach stderr, z. B. 'openjdk version "17.0.9"'
     # oder bei Java 8 'version "1.8.0_392"' (dann zählt die zweite Zahl)
-    proc = subprocess.run([str(java), "-version"], capture_output=True, text=True, check=False)
+    proc = subprocess.run(
+        [str(java), "-version"], capture_output=True, text=True, check=False
+    )
     match = re.search(r'version "(\d+)(?:\.(\d+))?', proc.stderr)
     if not match:
         return None
@@ -82,10 +84,14 @@ def find_java(repo: Path) -> Path:
             home = home.parent
         major = java_major(home)
         if major is None:
-            raise HdfsError(f"HDFS_JAVA_HOME={explicit}: kein {home}/bin/java gefunden "
-                            "(Ordner des JDK angeben, ohne Wildcards).")
+            raise HdfsError(
+                f"HDFS_JAVA_HOME={explicit}: kein {home}/bin/java gefunden "
+                "(Ordner des JDK angeben, ohne Wildcards)."
+            )
         if major >= 23:
-            raise HdfsError(f"HDFS_JAVA_HOME={explicit} ist Java {major}, nötig ist Java < 23.")
+            raise HdfsError(
+                f"HDFS_JAVA_HOME={explicit} ist Java {major}, nötig ist Java < 23."
+            )
         return home
     sdkman = Path.home() / ".sdkman" / "candidates" / "java"
     candidates = [repo / "downloads" / "jdk-11"]
@@ -104,7 +110,9 @@ def find_java(repo: Path) -> Path:
 
 def stderr_text(proc: subprocess.CompletedProcess) -> str:
     """stderr eines hdfs-Aufrufs ohne die übliche NativeCodeLoader-Warnung."""
-    lines = (line for line in proc.stderr.splitlines() if "NativeCodeLoader" not in line)
+    lines = (
+        line for line in proc.stderr.splitlines() if "NativeCodeLoader" not in line
+    )
     return "\n".join(lines).strip()
 
 
@@ -134,10 +142,10 @@ def parse_getfattr(output: str, attr: str) -> dict:
     prefix = attr + "="
     for line in output.splitlines():
         if line.startswith("# file: "):
-            path = line[len("# file: "):]
+            path = line[len("# file: ") :]
             nodes[path] = None
         elif path is not None and line.startswith(prefix):
-            nodes[path] = decode_value(line[len(prefix):])
+            nodes[path] = decode_value(line[len(prefix) :])
     return nodes
 
 
@@ -157,7 +165,9 @@ def parse_ls_dirs(output: str) -> set:
     return dirs
 
 
-def command_errors(proc: subprocess.CompletedProcess, command: str, pattern: str) -> list:
+def command_errors(
+    proc: subprocess.CompletedProcess, command: str, pattern: str
+) -> list:
     """Fehler eines "hdfs dfs -<command>"-Aufrufs als [(pfad oder None, zeile)].
 
     FsShell macht nach einem Fehler an einem Pfad mit den übrigen weiter und
@@ -165,7 +175,9 @@ def command_errors(proc: subprocess.CompletedProcess, command: str, pattern: str
     `pfad' (z. B. nicht gefunden) oder inode="pfad" (keine Berechtigung).
     Ein Glob ohne Treffer (Fehler am Muster selbst) zählt nicht als Fehler.
     """
-    lines = [line for line in proc.stderr.splitlines() if line.startswith(command + ": ")]
+    lines = [
+        line for line in proc.stderr.splitlines() if line.startswith(command + ": ")
+    ]
     if proc.returncode != 0 and not lines:
         # kein Fehler an einem Pfad, sondern z. B. Aufruf oder JVM kaputt
         return [(None, stderr_text(proc) or f"Exit-Code {proc.returncode}")]
@@ -213,9 +225,15 @@ def write_script(target: Path, changes: list, attr: str, comment: list) -> None:
     "hadoop fs" jeden Pfad als Glob auswertet. Der Wert steht wie in write()
     in Anführungszeichen, damit Hadoop ihn immer als Text nimmt.
     """
-    lines = ["#!/usr/bin/env bash", *(f"# {line}" for line in comment), "",
-             "# Hadoop-Client: per HADOOP überschreibbar, z. B. HADOOP=/opt/hadoop/bin/hadoop",
-             'HADOOP="${HADOOP:-hadoop}"', "failed=0", ""]
+    lines = [
+        "#!/usr/bin/env bash",
+        *(f"# {line}" for line in comment),
+        "",
+        "# Hadoop-Client: per HADOOP überschreibbar, z. B. HADOOP=/opt/hadoop/bin/hadoop",
+        'HADOOP="${HADOOP:-hadoop}"',
+        "failed=0",
+        "",
+    ]
     for change in changes:
         if change.old is not None:
             lines.append(f"# alt: {change.old}")
@@ -226,9 +244,15 @@ def write_script(target: Path, changes: list, attr: str, comment: list) -> None:
             value = shlex.quote(f'"{change.new}"')
             command = f"-setfattr -n {shlex.quote(attr)} -v {value} {path}"
         lines.append(f'"$HADOOP" fs {command} || failed=$((failed + 1))')
-    lines += ["", 'if [ "$failed" -ne 0 ]; then',
-              f'    echo "$failed von {len(changes)} Aufrufen fehlgeschlagen" >&2', "    exit 1", "fi",
-              f'echo "OK: {len(changes)} Pfade geschrieben"', ""]
+    lines += [
+        "",
+        'if [ "$failed" -ne 0 ]; then',
+        f'    echo "$failed von {len(changes)} Aufrufen fehlgeschlagen" >&2',
+        "    exit 1",
+        "fi",
+        f'echo "OK: {len(changes)} Pfade geschrieben"',
+        "",
+    ]
     target.write_text("\n".join(lines))
     target.chmod(0o755)
 
@@ -241,15 +265,23 @@ class Hdfs:
         # Defaults passen zum Checkout ~/git/hadoop, alles per Umgebung änderbar;
         # version bestimmt nur den Default von HADOOP_HOME
         repo = Path(os.environ.get("HADOOP_REPO", "~/git/hadoop")).expanduser()
-        home = Path(os.environ.get("HADOOP_HOME", repo / "downloads" / f"hadoop-{version}")).expanduser()
-        conf = Path(os.environ.get("HADOOP_CONF_DIR", repo / "clientconfig")).expanduser()
+        home = Path(
+            os.environ.get("HADOOP_HOME", repo / "downloads" / f"hadoop-{version}")
+        ).expanduser()
+        conf = Path(
+            os.environ.get("HADOOP_CONF_DIR", repo / "clientconfig")
+        ).expanduser()
         self.bin = home / "bin" / "hdfs"
         if not self.bin.is_file():
-            raise HdfsError(f"{self.bin} nicht gefunden (HADOOP_HOME oder --hadoop-version setzen).")
+            raise HdfsError(
+                f"{self.bin} nicht gefunden (HADOOP_HOME oder --hadoop-version setzen)."
+            )
         # Ohne core-site.xml gilt fs.defaultFS=file:///: getfattr liest dann das
         # lokale Dateisystem, findet keinen Pfad und meldet nicht einmal einen Fehler
         if not (conf / "core-site.xml").is_file():
-            raise HdfsError(f"{conf}/core-site.xml nicht gefunden (HADOOP_CONF_DIR setzen).")
+            raise HdfsError(
+                f"{conf}/core-site.xml nicht gefunden (HADOOP_CONF_DIR setzen)."
+            )
         java_home = find_java(repo)
         # eigene Umgebung nur für die hdfs-Unterprozesse, os.environ bleibt unverändert
         self.env = {
@@ -264,8 +296,13 @@ class Hdfs:
     def dfs(self, *args: str) -> subprocess.CompletedProcess:
         """Ein "hdfs dfs ..."-Aufruf. Fehler werden nicht geworfen, sondern über
         returncode/stderr ausgewertet, weil manche (leerer Glob) normal sind."""
-        return subprocess.run([str(self.bin), "dfs", *args], env=self.env, capture_output=True, text=True,
-                              check=False)
+        return subprocess.run(
+            [str(self.bin), "dfs", *args],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
 
     def getfattr(self, pattern: str, attr: str) -> tuple:
         """Ein "getfattr -d" -> ({pfad: wert oder None}, übersprungen, unerklärt).
@@ -294,7 +331,10 @@ class Hdfs:
         proc = self.dfs("-ls", "-d", pattern)
         errors = command_errors(proc, "ls", pattern)
         if errors:
-            raise HdfsError(f"ls -d {pattern} fehlgeschlagen:\n" + "\n".join(line for _, line in errors))
+            raise HdfsError(
+                f"ls -d {pattern} fehlgeschlagen:\n"
+                + "\n".join(line for _, line in errors)
+            )
         return parse_ls_dirs(proc.stdout)
 
     def read_acls(self, base: str, attr: str, depth: int) -> dict:
@@ -320,8 +360,10 @@ class Hdfs:
         for pattern, (found, skipped, errors) in zip(patterns, results):
             if errors:
                 # Ergebnis wäre lückenhaft: lieber abbrechen als darauf planen
-                raise HdfsError(f"getfattr {pattern} fehlgeschlagen:\n"
-                                + "\n".join(line for _, line in errors))
+                raise HdfsError(
+                    f"getfattr {pattern} fehlgeschlagen:\n"
+                    + "\n".join(line for _, line in errors)
+                )
             for _, line in skipped:
                 info(f"Warnung: übersprungen, {line}")
             nodes.update((path, value) for path, value in found.items() if path in dirs)
@@ -349,9 +391,14 @@ class Hdfs:
                     fatal.append(line)
                 else:
                     info(f"Warnung: {line}")
-            nodes.update((path, value) for path, value in found.items() if path in wanted)
+            nodes.update(
+                (path, value) for path, value in found.items() if path in wanted
+            )
         if fatal:
-            raise HdfsError(f"Nachlesen von {len(paths)} Pfaden fehlgeschlagen:\n" + "\n".join(fatal))
+            raise HdfsError(
+                f"Nachlesen von {len(paths)} Pfaden fehlgeschlagen:\n"
+                + "\n".join(fatal)
+            )
         return nodes
 
     def read_fsimage(self, image: Path, base: str, attr: str, depth: int) -> dict:
@@ -369,8 +416,21 @@ class Hdfs:
             fd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
             nodes, problem = None, None
             try:
-                proc = subprocess.Popen([str(self.bin), "oiv", "-p", "XML", "-i", str(image), "-o", str(fifo)],
-                                        env=self.env, stdout=log, stderr=log)
+                proc = subprocess.Popen(
+                    [
+                        str(self.bin),
+                        "oiv",
+                        "-p",
+                        "XML",
+                        "-i",
+                        str(image),
+                        "-o",
+                        str(fifo),
+                    ],
+                    env=self.env,
+                    stdout=log,
+                    stderr=log,
+                )
                 try:
                     if _wait_for_writer(fd, proc):
                         os.set_blocking(fd, True)
@@ -386,10 +446,16 @@ class Hdfs:
                 os.close(fd)
             if nodes is None:
                 log.seek(0)
-                lines = [line for line in log.read().splitlines() if "NativeCodeLoader" not in line]
+                lines = [
+                    line
+                    for line in log.read().splitlines()
+                    if "NativeCodeLoader" not in line
+                ]
                 code = f" (Exit-Code {returncode})" if returncode else ""
-                raise HdfsError(f"oiv {image} fehlgeschlagen{code}{problem or ', keine Ausgabe'}"
-                                + "".join(f"\n{line}" for line in lines[-20:]))
+                raise HdfsError(
+                    f"oiv {image} fehlgeschlagen{code}{problem or ', keine Ausgabe'}"
+                    + "".join(f"\n{line}" for line in lines[-20:])
+                )
         return nodes
 
     def write(self, changes: list, attr: str) -> list:
@@ -403,8 +469,11 @@ class Hdfs:
         by_value = {}
         for change in changes:
             by_value.setdefault(change.new, []).append(change.path)
-        tasks = [(new, pattern, count) for new, paths in by_value.items()
-                 for pattern, count in path_globs(paths)]
+        tasks = [
+            (new, pattern, count)
+            for new, paths in by_value.items()
+            for pattern, count in path_globs(paths)
+        ]
 
         def run(task: tuple) -> subprocess.CompletedProcess:
             new, pattern, _ = task
@@ -424,5 +493,7 @@ class Hdfs:
                 lines = [line for _, line in command_errors(proc, "setfattr", pattern)]
                 errors += lines
                 written += count
-                info(f"  [{written}/{len(changes)}] {'FEHLER' if lines else 'ok'}, {count} Pfade")
+                info(
+                    f"  [{written}/{len(changes)}] {'FEHLER' if lines else 'ok'}, {count} Pfade"
+                )
         return errors

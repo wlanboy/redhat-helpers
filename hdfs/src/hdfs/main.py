@@ -74,7 +74,9 @@ def positive_int(value: str) -> int:
     except ValueError:
         number = 0
     if number < 1:
-        raise argparse.ArgumentTypeError(f"erwartet eine ganze Zahl ab 1, nicht '{value}'")
+        raise argparse.ArgumentTypeError(
+            f"erwartet eine ganze Zahl ab 1, nicht '{value}'"
+        )
     return number
 
 
@@ -82,9 +84,12 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     """Argumente von add, auch für plan add."""
     p.add_argument("source", metavar="QUELLE", help="vorhandene clientid")
     p.add_argument("new", metavar="NEU", help="clientid, die dieselben Rechte bekommt")
-    p.add_argument("--permission", metavar="RECHT",
-                   help="NEU bekommt, wo QUELLE steht, dieses Recht statt der Bits von QUELLE "
-                        "(vorhandene Bits von NEU bleiben), als Zahl oder Namen: 3, READ_WRITE")
+    p.add_argument(
+        "--permission",
+        metavar="RECHT",
+        help="NEU bekommt, wo QUELLE steht, dieses Recht statt der Bits von QUELLE "
+        "(vorhandene Bits von NEU bleiben), als Zahl oder Namen: 3, READ_WRITE",
+    )
 
 
 def replace_arguments(p: argparse.ArgumentParser) -> None:
@@ -96,81 +101,139 @@ def replace_arguments(p: argparse.ArgumentParser) -> None:
 def remove_arguments(p: argparse.ArgumentParser) -> None:
     """Argumente von remove, auch für plan remove."""
     p.add_argument("clientid")
-    p.add_argument("--new-owner", help="neuer Besitzer, wo CLIENTID Besitzer ist (sonst übersprungen): "
-                                       "clientid (@ wird ergänzt) oder Gruppe als "
-                                       "'.' und voller DN, z. B. .cn=admins,ou=groups,dc=firma")
+    p.add_argument(
+        "--new-owner",
+        help="neuer Besitzer, wo CLIENTID Besitzer ist (sonst übersprungen): "
+        "clientid (@ wird ergänzt) oder Gruppe als "
+        "'.' und voller DN, z. B. .cn=admins,ou=groups,dc=firma",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
     # Optionsgruppen als Eltern-Parser: jedes Kommando bekommt nur die Optionen,
     # die es braucht (lesende z. B. kein --apply und keine HDFS-Optionen)
     db_opts = argparse.ArgumentParser(add_help=False)
-    db_opts.add_argument("--db", default=os.environ.get("HDFS_ACL_DB", "hdfs-acl.db"),
-                         help="SQLite-Datei (Default: $HDFS_ACL_DB oder ./hdfs-acl.db)")
-    db_opts.add_argument("--permissions", metavar="DATEI",
-                         help="Rechte-Tabelle als JSON: Namen der Bits, Recht des Besitzers, "
-                              "Verwaltungsrecht (Default: $HDFS_ACL_PERMISSIONS, sonst "
-                              "permissions.json neben der DB, sonst READ=1, READ_WRITE=3, ADMIN=19)")
+    db_opts.add_argument(
+        "--db",
+        default=os.environ.get("HDFS_ACL_DB", "hdfs-acl.db"),
+        help="SQLite-Datei (Default: $HDFS_ACL_DB oder ./hdfs-acl.db)",
+    )
+    db_opts.add_argument(
+        "--permissions",
+        metavar="DATEI",
+        help="Rechte-Tabelle als JSON: Namen der Bits, Recht des Besitzers, "
+        "Verwaltungsrecht (Default: $HDFS_ACL_PERMISSIONS, sonst "
+        "permissions.json neben der DB, sonst READ=1, READ_WRITE=3, ADMIN=19)",
+    )
 
     hdfs_opts = argparse.ArgumentParser(add_help=False)
-    hdfs_opts.add_argument("--base-dir", default=os.environ.get("BASE_DIR", "/fs"),
-                           help="Basisordner in HDFS (Default: $BASE_DIR oder /fs)")
-    hdfs_opts.add_argument("--attr", default=os.environ.get("ACL_ATTR", "user.acl"),
-                           help="Name des xattr (Default: $ACL_ATTR oder user.acl)")
-    hdfs_opts.add_argument("--depth", type=positive_int, default=os.environ.get("DEPTH", "2"),
-                           help="Ebenen unter dem Basisordner (Default: $DEPTH oder 2, "
-                                "Account/Container)")
-    hdfs_opts.add_argument("--fsimage", default=os.environ.get("HDFS_FSIMAGE"),
-                           help="fsimage-Datei (Default: $HDFS_FSIMAGE oder das neueste "
-                                "fsimage_<txid> im Ordner der DB)")
-    hdfs_opts.add_argument("--live", action="store_true",
-                           help="HDFS per getfattr lesen statt aus dem fsimage "
-                                "(ein NameNode-RPC je Pfad, für kleine Bestände)")
-    hdfs_opts.add_argument("--parallel", type=positive_int, default=os.environ.get("PARALLEL", "8"),
-                           help="parallele hdfs-Aufrufe beim Nachlesen/Schreiben "
-                                "(Default: $PARALLEL oder 8)")
-    hdfs_opts.add_argument("--hadoop-version", default=os.environ.get("HADOOP_VERSION", "3.4.2"),
-                           help="Hadoop-Client unter $HADOOP_REPO/downloads/hadoop-<version>, "
-                                "wenn HADOOP_HOME nicht gesetzt ist (Default: $HADOOP_VERSION oder 3.4.2)")
+    hdfs_opts.add_argument(
+        "--base-dir",
+        default=os.environ.get("BASE_DIR", "/fs"),
+        help="Basisordner in HDFS (Default: $BASE_DIR oder /fs)",
+    )
+    hdfs_opts.add_argument(
+        "--attr",
+        default=os.environ.get("ACL_ATTR", "user.acl"),
+        help="Name des xattr (Default: $ACL_ATTR oder user.acl)",
+    )
+    hdfs_opts.add_argument(
+        "--depth",
+        type=positive_int,
+        default=os.environ.get("DEPTH", "2"),
+        help="Ebenen unter dem Basisordner (Default: $DEPTH oder 2, Account/Container)",
+    )
+    hdfs_opts.add_argument(
+        "--fsimage",
+        default=os.environ.get("HDFS_FSIMAGE"),
+        help="fsimage-Datei (Default: $HDFS_FSIMAGE oder das neueste "
+        "fsimage_<txid> im Ordner der DB)",
+    )
+    hdfs_opts.add_argument(
+        "--live",
+        action="store_true",
+        help="HDFS per getfattr lesen statt aus dem fsimage "
+        "(ein NameNode-RPC je Pfad, für kleine Bestände)",
+    )
+    hdfs_opts.add_argument(
+        "--parallel",
+        type=positive_int,
+        default=os.environ.get("PARALLEL", "8"),
+        help="parallele hdfs-Aufrufe beim Nachlesen/Schreiben "
+        "(Default: $PARALLEL oder 8)",
+    )
+    hdfs_opts.add_argument(
+        "--hadoop-version",
+        default=os.environ.get("HADOOP_VERSION", "3.4.2"),
+        help="Hadoop-Client unter $HADOOP_REPO/downloads/hadoop-<version>, "
+        "wenn HADOOP_HOME nicht gesetzt ist (Default: $HADOOP_VERSION oder 3.4.2)",
+    )
 
     scope_opts = argparse.ArgumentParser(add_help=False)
-    scope_opts.add_argument("--accounts", action="store_true",
-                            help="auch die Accounts (erste Ebene unter --base-dir) migrieren; "
-                                 "ohne nur die Container darunter")
-    scope_opts.add_argument("--account", action="append", metavar="ACCOUNT",
-                            help="nur diesen Account: Name (account3) oder Pfad (/fs/account3); "
-                                 "mehrfach angeben für mehrere")
+    scope_opts.add_argument(
+        "--accounts",
+        action="store_true",
+        help="auch die Accounts (erste Ebene unter --base-dir) migrieren; "
+        "ohne nur die Container darunter",
+    )
+    scope_opts.add_argument(
+        "--account",
+        action="append",
+        metavar="ACCOUNT",
+        help="nur diesen Account: Name (account3) oder Pfad (/fs/account3); "
+        "mehrfach angeben für mehrere",
+    )
 
     write_opts = argparse.ArgumentParser(add_help=False)
     write_mode = write_opts.add_mutually_exclusive_group()
-    write_mode.add_argument("--apply", action="store_true", help="Änderungen wirklich schreiben")
-    write_mode.add_argument("--generate", metavar="DATEI",
-                            help="nichts schreiben, sondern ein Shell-Skript mit allen "
-                                 "'hadoop fs -setfattr'-Aufrufen erzeugen (plus Backup)")
+    write_mode.add_argument(
+        "--apply", action="store_true", help="Änderungen wirklich schreiben"
+    )
+    write_mode.add_argument(
+        "--generate",
+        metavar="DATEI",
+        help="nichts schreiben, sondern ein Shell-Skript mit allen "
+        "'hadoop fs -setfattr'-Aufrufen erzeugen (plus Backup)",
+    )
 
     fmt_opts = argparse.ArgumentParser(add_help=False)
     fmt_opts.add_argument("--format", choices=["table", "csv", "json"], default="table")
 
     parser = argparse.ArgumentParser(
-        prog="hdfs-acl", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        prog="hdfs-acl",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = parser.add_subparsers(dest="command", required=True, metavar="KOMMANDO")
 
     # set_defaults(func=...): main() ruft später einfach args.func(args) auf
     p = sub.add_parser("collect", parents=[db_opts, hdfs_opts], help="ACLs einsammeln")
     p.set_defaults(func=cmd_collect)
 
-    p = sub.add_parser("search", parents=[db_opts, fmt_opts], help="nach clientid suchen")
+    p = sub.add_parser(
+        "search", parents=[db_opts, fmt_opts], help="nach clientid suchen"
+    )
     p.add_argument("clientid", help="z. B. @client3 oder '@client*' (Glob)")
-    p.add_argument("--perm", metavar="RECHT",
-                   help="nur genau diese Maske, als Zahl oder Namen: 3, READ_WRITE")
-    p.add_argument("--has-bits", metavar="RECHT",
-                   help="nur Rechte, die alle Bits enthalten: 16, ADMIN")
+    p.add_argument(
+        "--perm",
+        metavar="RECHT",
+        help="nur genau diese Maske, als Zahl oder Namen: 3, READ_WRITE",
+    )
+    p.add_argument(
+        "--has-bits",
+        metavar="RECHT",
+        help="nur Rechte, die alle Bits enthalten: 16, ADMIN",
+    )
     p.set_defaults(func=cmd_search)
 
-    p = sub.add_parser("clients", parents=[db_opts, fmt_opts], help="alle clientids auflisten")
+    p = sub.add_parser(
+        "clients", parents=[db_opts, fmt_opts], help="alle clientids auflisten"
+    )
     p.set_defaults(func=cmd_clients)
 
-    p = sub.add_parser("count", parents=[db_opts, fmt_opts], help="Einträge in der DB zählen")
+    p = sub.add_parser(
+        "count", parents=[db_opts, fmt_opts], help="Einträge in der DB zählen"
+    )
     p.set_defaults(func=cmd_count)
 
     p = sub.add_parser("show", parents=[db_opts], help="ACL eines Pfads anzeigen")
@@ -181,36 +244,53 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", help="Datei statt stdout")
     p.set_defaults(func=cmd_export)
 
-    p = sub.add_parser("add", parents=[db_opts, hdfs_opts, scope_opts, write_opts],
-                       help="clientid ergänzen (Migration)")
+    p = sub.add_parser(
+        "add",
+        parents=[db_opts, hdfs_opts, scope_opts, write_opts],
+        help="clientid ergänzen (Migration)",
+    )
     add_arguments(p)
     p.set_defaults(func=cmd_add)
 
-    p = sub.add_parser("replace", parents=[db_opts, hdfs_opts, scope_opts, write_opts],
-                       help="clientid ersetzen, auch als Besitzer")
+    p = sub.add_parser(
+        "replace",
+        parents=[db_opts, hdfs_opts, scope_opts, write_opts],
+        help="clientid ersetzen, auch als Besitzer",
+    )
     replace_arguments(p)
     p.set_defaults(func=cmd_replace)
 
-    p = sub.add_parser("remove", parents=[db_opts, hdfs_opts, write_opts], help="clientid entfernen")
+    p = sub.add_parser(
+        "remove", parents=[db_opts, hdfs_opts, write_opts], help="clientid entfernen"
+    )
     remove_arguments(p)
     p.set_defaults(func=cmd_remove)
 
-    p = sub.add_parser("restore", parents=[db_opts, hdfs_opts, write_opts],
-                       help="Backup zurückspielen")
+    p = sub.add_parser(
+        "restore", parents=[db_opts, hdfs_opts, write_opts], help="Backup zurückspielen"
+    )
     p.add_argument("backup", help="hdfs-acl-backup-*.csv")
-    p.add_argument("--force", action="store_true", help="auch seitdem geänderte Pfade zurücksetzen")
+    p.add_argument(
+        "--force", action="store_true", help="auch seitdem geänderte Pfade zurücksetzen"
+    )
     p.set_defaults(func=cmd_restore)
 
     # plan: dieselben Argumente wie add/replace/remove, aber nur die DB,
     # keine HDFS-Optionen und kein --apply
     plan_opts = argparse.ArgumentParser(add_help=False)
-    plan_opts.add_argument("-o", "--output", metavar="DATEI",
-                           help="CSV hierhin statt hdfs-acl-plan-<zeit>-<aktion>.csv neben der DB")
+    plan_opts.add_argument(
+        "-o",
+        "--output",
+        metavar="DATEI",
+        help="CSV hierhin statt hdfs-acl-plan-<zeit>-<aktion>.csv neben der DB",
+    )
     p = sub.add_parser("plan", help="Trockenlauf auf der DB, Plan als CSV (ohne HDFS)")
     plan = p.add_subparsers(dest="action", required=True, metavar="AKTION")
     p = plan.add_parser("add", parents=[db_opts, scope_opts, plan_opts], help="wie add")
     add_arguments(p)
-    p = plan.add_parser("replace", parents=[db_opts, scope_opts, plan_opts], help="wie replace")
+    p = plan.add_parser(
+        "replace", parents=[db_opts, scope_opts, plan_opts], help="wie replace"
+    )
     replace_arguments(p)
     p = plan.add_parser("remove", parents=[db_opts, plan_opts], help="wie remove")
     remove_arguments(p)

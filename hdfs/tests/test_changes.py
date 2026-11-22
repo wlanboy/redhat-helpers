@@ -12,7 +12,6 @@ from hdfs.changes import (
     plan_restore,
 )
 
-
 OPS = ".cn=ops,ou=groups,dc=firma"
 ADMINS = ".cn=admins,ou=groups,dc=firma"
 
@@ -23,7 +22,9 @@ def new_values(changes: list) -> dict:
 
 class MergeEntriesTest(unittest.TestCase):
     def test_docstring_example(self):
-        self.assertEqual(merge_entries(["@a=1", f"{OPS}=3", "@a=4"], "@a"), ["@a=5", f"{OPS}=3"])
+        self.assertEqual(
+            merge_entries(["@a=1", f"{OPS}=3", "@a=4"], "@a"), ["@a=5", f"{OPS}=3"]
+        )
 
     def test_absent(self):
         tokens = ["@b=1", f"{OPS}=3"]
@@ -31,7 +32,10 @@ class MergeEntriesTest(unittest.TestCase):
 
     def test_invalid_masks_not_merged(self):
         # 0 und > MAX_PERM geben keine Rechte und dürfen die Maske nicht ungültig machen
-        self.assertEqual(merge_entries(["@a=2147483648", "@b=1", "@a=0", "@a=4"], "@a"), ["@a=4", "@b=1"])
+        self.assertEqual(
+            merge_entries(["@a=2147483648", "@b=1", "@a=0", "@a=4"], "@a"),
+            ["@a=4", "@b=1"],
+        )
 
     def test_only_invalid_masks_kept(self):
         tokens = ["@a=2147483648", "@b=1"]
@@ -43,23 +47,43 @@ class PlanAddTest(unittest.TestCase):
         nodes = {"/fs/a": "@client3|@test1=1,@test2=2"}
         changes, found = plan_add(nodes, "@client3", "@newapp")
         self.assertEqual(found, 1)
-        self.assertEqual(changes, [Change("/fs/a", "@client3|@test1=1,@test2=2",
-                                          "@client3|@test1=1,@test2=2,@newapp=19")])
+        self.assertEqual(
+            changes,
+            [
+                Change(
+                    "/fs/a",
+                    "@client3|@test1=1,@test2=2",
+                    "@client3|@test1=1,@test2=2,@newapp=19",
+                )
+            ],
+        )
 
     def test_entry_appended(self):
-        changes, _ = plan_add({"/fs/a": f"@o|@client3=1,{OPS}=3"}, "@client3", "@newapp")
-        self.assertEqual(new_values(changes), {"/fs/a": f"@o|@client3=1,{OPS}=3,@newapp=1"})
+        changes, _ = plan_add(
+            {"/fs/a": f"@o|@client3=1,{OPS}=3"}, "@client3", "@newapp"
+        )
+        self.assertEqual(
+            new_values(changes), {"/fs/a": f"@o|@client3=1,{OPS}=3,@newapp=1"}
+        )
 
     def test_missing_bits_added_in_place(self):
-        changes, _ = plan_add({"/fs/a": "@o|@newapp=4,@client3=1"}, "@client3", "@newapp")
+        changes, _ = plan_add(
+            {"/fs/a": "@o|@newapp=4,@client3=1"}, "@client3", "@newapp"
+        )
         self.assertEqual(new_values(changes), {"/fs/a": "@o|@newapp=5,@client3=1"})
 
     def test_already_covered(self):
-        changes, found = plan_add({"/fs/a": "@o|@client3=1,@newapp=3"}, "@client3", "@newapp")
+        changes, found = plan_add(
+            {"/fs/a": "@o|@client3=1,@newapp=3"}, "@client3", "@newapp"
+        )
         self.assertEqual((changes, found), ([], 1))
 
     def test_idempotent(self):
-        nodes = {"/fs/a": "@client3|@x=1", "/fs/a/c": "@y|@client3=1", "/fs/b": "@o|@client3=3"}
+        nodes = {
+            "/fs/a": "@client3|@x=1",
+            "/fs/a/c": "@y|@client3=1",
+            "/fs/b": "@o|@client3=3",
+        }
         changes, _ = plan_add(nodes, "@client3", "@newapp")
         nodes.update(new_values(changes))
         self.assertEqual(plan_add(nodes, "@client3", "@newapp"), ([], 3))
@@ -84,39 +108,59 @@ class PlanAddTest(unittest.TestCase):
     def test_only_explicit_rights(self):
         # Container nennen QUELLE nicht: nichts tun, auch wenn sie erbt oder
         # NEU dort selbst gelistet ist
-        nodes = {"/fs/a": "@o|@client3=3", "/fs/a/c": "@o|@newapp=1", "/fs/a/d": "@x|", "/fs/a/e": None}
+        nodes = {
+            "/fs/a": "@o|@client3=3",
+            "/fs/a/c": "@o|@newapp=1",
+            "/fs/a/d": "@x|",
+            "/fs/a/e": None,
+        }
         changes, _ = plan_add(nodes, "@client3", "@newapp")
         self.assertEqual(new_values(changes), {"/fs/a": "@o|@client3=3,@newapp=3"})
 
     def test_container_restriction_copied(self):
         nodes = {"/fs/a": "@o|@client3=3", "/fs/a/c": "@o|@client3=1"}
         changes, _ = plan_add(nodes, "@client3", "@newapp")
-        self.assertEqual(new_values(changes), {"/fs/a": "@o|@client3=3,@newapp=3",
-                                               "/fs/a/c": "@o|@client3=1,@newapp=1"})
+        self.assertEqual(
+            new_values(changes),
+            {"/fs/a": "@o|@client3=3,@newapp=3", "/fs/a/c": "@o|@client3=1,@newapp=1"},
+        )
 
     def test_inherited_owner_not_explicit(self):
         # leerer Besitzer im Container: QUELLE ist dort nur geerbter Besitzer
         nodes = {"/fs/a": "@client3|", "/fs/a/c": "|@y=1"}
         changes, found = plan_add(nodes, "@client3", "@newapp")
-        self.assertEqual((new_values(changes), found), ({"/fs/a": "@client3|@newapp=19"}, 1))
+        self.assertEqual(
+            (new_values(changes), found), ({"/fs/a": "@client3|@newapp=19"}, 1)
+        )
 
     def test_fixed_permission(self):
         # --permission: überall dieses Recht, egal welches QUELLE hat, auch als Besitzer
-        nodes = {"/fs/a": "@client3|@x=1", "/fs/a/c": "@o|@client3=1", "/fs/a/d": "@o|@x=1"}
+        nodes = {
+            "/fs/a": "@client3|@x=1",
+            "/fs/a/c": "@o|@client3=1",
+            "/fs/a/d": "@o|@x=1",
+        }
         changes, found = plan_add(nodes, "@client3", "@newapp", 3)
         self.assertEqual(found, 2)
-        self.assertEqual(new_values(changes), {"/fs/a": "@client3|@x=1,@newapp=3",
-                                               "/fs/a/c": "@o|@client3=1,@newapp=3"})
+        self.assertEqual(
+            new_values(changes),
+            {"/fs/a": "@client3|@x=1,@newapp=3", "/fs/a/c": "@o|@client3=1,@newapp=3"},
+        )
 
     def test_fixed_permission_never_downgrades(self):
-        nodes = {"/fs/a": "@o|@client3=1,@newapp=19", "/fs/b": "@o|@client3=1,@newapp=4"}
+        nodes = {
+            "/fs/a": "@o|@client3=1,@newapp=19",
+            "/fs/b": "@o|@client3=1,@newapp=4",
+        }
         changes, _ = plan_add(nodes, "@client3", "@newapp", 3)
         self.assertEqual(new_values(changes), {"/fs/b": "@o|@client3=1,@newapp=7"})
 
 
 class PlanReplaceTest(unittest.TestCase):
     def test_entry_renamed_in_place(self):
-        changes = plan_replace({"/fs/a": f"@o|@client3=1,{OPS}=3"}, "@client3", "@newapp")
+        changes = plan_replace(
+            {"/fs/a": f"@o|@client3=1,{OPS}=3"}, "@client3", "@newapp"
+        )
         self.assertEqual(new_values(changes), {"/fs/a": f"@o|@newapp=1,{OPS}=3"})
 
     def test_owner_replaced(self):
@@ -124,11 +168,17 @@ class PlanReplaceTest(unittest.TestCase):
         self.assertEqual(new_values(changes), {"/fs/a": "@newapp|@x=1"})
 
     def test_after_add_keeps_entry(self):
-        changes = plan_replace({"/fs/a": "@client3|@test1=1,@test2=2,@newapp=19"}, "@client3", "@newapp")
-        self.assertEqual(new_values(changes), {"/fs/a": "@newapp|@test1=1,@test2=2,@newapp=19"})
+        changes = plan_replace(
+            {"/fs/a": "@client3|@test1=1,@test2=2,@newapp=19"}, "@client3", "@newapp"
+        )
+        self.assertEqual(
+            new_values(changes), {"/fs/a": "@newapp|@test1=1,@test2=2,@newapp=19"}
+        )
 
     def test_bits_of_both_merged(self):
-        changes = plan_replace({"/fs/a": "@o|@client3=1,@newapp=4"}, "@client3", "@newapp")
+        changes = plan_replace(
+            {"/fs/a": "@o|@client3=1,@newapp=4"}, "@client3", "@newapp"
+        )
         self.assertEqual(new_values(changes), {"/fs/a": "@o|@newapp=5"})
 
     def test_new_owner_keeps_entry(self):
@@ -143,7 +193,9 @@ class PlanReplaceTest(unittest.TestCase):
         self.assertEqual(new_values(changes), {"/fs/a": "@o|@newapp=4"})
 
     def test_unrelated_untouched(self):
-        self.assertEqual(plan_replace({"/fs/a": "@o|@x=1", "/fs/b": None}, "@client3", "@newapp"), [])
+        self.assertEqual(
+            plan_replace({"/fs/a": "@o|@x=1", "/fs/b": None}, "@client3", "@newapp"), []
+        )
 
 
 class PlanRemoveTest(unittest.TestCase):
@@ -170,7 +222,9 @@ class PlanRemoveTest(unittest.TestCase):
         self.assertEqual(new_values(changes), {"/fs/a": "@o|"})
 
     def test_unrelated_untouched(self):
-        self.assertEqual(plan_remove({"/fs/a": "@o|@x=1", "/fs/b": None}, "@c", None), ([], []))
+        self.assertEqual(
+            plan_remove({"/fs/a": "@o|@x=1", "/fs/b": None}, "@c", None), ([], [])
+        )
 
     def test_new_owner_equals_clientid(self):
         with self.assertRaises(ValueError):
@@ -178,15 +232,25 @@ class PlanRemoveTest(unittest.TestCase):
 
 
 class PlanRestoreTest(unittest.TestCase):
-    backup: ClassVar[list[Change]] = [Change("/fs/a", "@o|", "@o|@n=1"), Change("/fs/b", None, "@o|@n=1")]
+    backup: ClassVar[list[Change]] = [
+        Change("/fs/a", "@o|", "@o|@n=1"),
+        Change("/fs/b", None, "@o|@n=1"),
+    ]
 
     def test_restore(self):
-        changes, conflicts = plan_restore({"/fs/a": "@o|@n=1", "/fs/b": "@o|@n=1"}, self.backup, False)
-        self.assertEqual(changes, [Change("/fs/a", "@o|@n=1", "@o|"), Change("/fs/b", "@o|@n=1", None)])
+        changes, conflicts = plan_restore(
+            {"/fs/a": "@o|@n=1", "/fs/b": "@o|@n=1"}, self.backup, False
+        )
+        self.assertEqual(
+            changes,
+            [Change("/fs/a", "@o|@n=1", "@o|"), Change("/fs/b", "@o|@n=1", None)],
+        )
         self.assertEqual(conflicts, [])
 
     def test_already_restored(self):
-        self.assertEqual(plan_restore({"/fs/a": "@o|", "/fs/b": None}, self.backup, False), ([], []))
+        self.assertEqual(
+            plan_restore({"/fs/a": "@o|", "/fs/b": None}, self.backup, False), ([], [])
+        )
 
     def test_conflict_and_force(self):
         nodes = {"/fs/a": "@o|@other=1", "/fs/b": "@o|@n=1"}
@@ -195,7 +259,9 @@ class PlanRestoreTest(unittest.TestCase):
         self.assertEqual(len(conflicts), 1)
         self.assertIn("/fs/a", conflicts[0])
         changes, conflicts = plan_restore(nodes, self.backup, True)
-        self.assertEqual(([c.path for c in changes], conflicts), (["/fs/a", "/fs/b"], []))
+        self.assertEqual(
+            ([c.path for c in changes], conflicts), (["/fs/a", "/fs/b"], [])
+        )
 
     def test_missing_path_is_conflict(self):
         changes, conflicts = plan_restore({"/fs/b": "@o|@n=1"}, self.backup, True)

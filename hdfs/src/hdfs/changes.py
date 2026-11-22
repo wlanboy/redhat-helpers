@@ -49,8 +49,11 @@ def merge_entries(tokens: list, principal: str) -> list:
 
     Beispiel: ['@a=1', '.cn=ops,dc=x=3', '@a=4'] -> ['@a=5', '.cn=ops,dc=x=3']
     """
-    perms = [perm for p, perm in map(split_token, tokens)
-             if p == principal and perm is not None and 0 < perm <= MAX_PERM]
+    perms = [
+        perm
+        for p, perm in map(split_token, tokens)
+        if p == principal and perm is not None and 0 < perm <= MAX_PERM
+    ]
     if not perms:
         return tokens
     mask = 0
@@ -141,8 +144,12 @@ def plan_replace(nodes: dict, old: str, new: str) -> list:
         tokens = []
         for token in acl.tokens:
             principal, perm = split_token(token)
-            tokens.append(f"{new}={perm}" if principal == old and perm is not None else token)
-        changes.append(Change(path, raw, Acl(owner, merge_entries(tokens, new)).render()))
+            tokens.append(
+                f"{new}={perm}" if principal == old and perm is not None else token
+            )
+        changes.append(
+            Change(path, raw, Acl(owner, merge_entries(tokens, new)).render())
+        )
     return changes
 
 
@@ -191,7 +198,9 @@ def plan_restore(nodes: dict, backup: list, force: bool) -> tuple:
     conflicts = []
     for entry in backup:
         if entry.path not in nodes:
-            conflicts.append(f"{entry.path}: existiert nicht mehr oder ist nicht lesbar")
+            conflicts.append(
+                f"{entry.path}: existiert nicht mehr oder ist nicht lesbar"
+            )
             continue
         current = nodes[entry.path]
         if current == entry.old:
@@ -199,7 +208,9 @@ def plan_restore(nodes: dict, backup: list, force: bool) -> tuple:
             # (Teilfehler beim Schreiben): nichts zu tun, kein Konflikt
             continue
         if current != entry.new and not force:
-            conflicts.append(f"{entry.path}: wurde seit dem Backup geändert ({current!r})")
+            conflicts.append(
+                f"{entry.path}: wurde seit dem Backup geändert ({current!r})"
+            )
             continue
         changes.append(Change(entry.path, current, entry.old))
     return changes, conflicts

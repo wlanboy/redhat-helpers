@@ -95,7 +95,9 @@ def split_entries(rest: str) -> list:
         token = parts[i]
         i += 1
         if is_group(token):
-            while split_token(token)[1] is None and i < len(parts) and is_ldap(parts[i]):
+            while (
+                split_token(token)[1] is None and i < len(parts) and is_ldap(parts[i])
+            ):
                 token += "," + parts[i]
                 i += 1
         tokens.append(token)
@@ -147,7 +149,10 @@ class Acl:
         """
         rights = {cid: (perm, False) for cid, perm in self.client_entries().items()}
         if CLIENT_ID.fullmatch(self.owner):
-            rights[self.owner] = (rights.get(self.owner, (0, False))[0] | active().owner, True)
+            rights[self.owner] = (
+                rights.get(self.owner, (0, False))[0] | active().owner,
+                True,
+            )
         return rights
 
 
@@ -200,6 +205,8 @@ def group_id(value: str) -> str:
     value = value.strip()
     parts = value[1:].split(",") if value.startswith(".") else []
     if not parts or not all(_DN_PART_FULL.fullmatch(p.strip()) for p in parts):
-        raise UsageError(f"Ungültige Gruppe '{value}' (erwartet '.' und vollen DN, "
-                         "z. B. .cn=admins,ou=groups,dc=firma).")
+        raise UsageError(
+            f"Ungültige Gruppe '{value}' (erwartet '.' und vollen DN, "
+            "z. B. .cn=admins,ou=groups,dc=firma)."
+        )
     return "." + ",".join(p.strip() for p in parts)

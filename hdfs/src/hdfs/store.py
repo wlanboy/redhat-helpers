@@ -72,22 +72,34 @@ def save(db: Path, base: str, attr: str, depth: int, origin: str, nodes: dict) -
         problems = acl_problems(raw) if raw is not None else []
         con.execute(
             "INSERT INTO node VALUES (?, ?, ?, ?, ?)",
-            (path, parent if parent in nodes else None, path[len(base):].count("/"),
-             raw, "; ".join(problems) or None),
+            (
+                path,
+                parent if parent in nodes else None,
+                path[len(base) :].count("/"),
+                raw,
+                "; ".join(problems) or None,
+            ),
         )
         if raw is None:
             continue
         acl = Acl.parse(raw)
         if acl.owner and not is_ldap(acl.owner):
-            con.execute("INSERT INTO entry VALUES (?, ?, ?, ?, 1)",
-                        (path, acl.owner, principal_kind(acl.owner), active().owner))
+            con.execute(
+                "INSERT INTO entry VALUES (?, ?, ?, ?, 1)",
+                (path, acl.owner, principal_kind(acl.owner), active().owner),
+            )
         for token in acl.tokens:
             principal, perm = split_token(token)
             if perm is not None and not is_ldap(token):
-                con.execute("INSERT INTO entry VALUES (?, ?, ?, ?, 0)",
-                            (path, principal, principal_kind(principal), perm))
+                con.execute(
+                    "INSERT INTO entry VALUES (?, ?, ?, ?, 0)",
+                    (path, principal, principal_kind(principal), perm),
+                )
         for clientid, (perm, owner) in acl.client_rights().items():
-            con.execute("INSERT INTO rights VALUES (?, ?, ?, ?)", (path, clientid, perm, int(owner)))
+            con.execute(
+                "INSERT INTO rights VALUES (?, ?, ?, ?)",
+                (path, clientid, perm, int(owner)),
+            )
 
     meta = {
         "base_dir": base,
@@ -112,14 +124,23 @@ def open_db(db: Path) -> sqlite3.Connection:
         raise UsageError(f"{db} gibt es nicht, erst 'collect' ausführen.")
     # mode=ro: sqlite3.connect würde eine fehlende Datei sonst still neu anlegen
     con = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True)
-    tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    tables = {
+        row[0]
+        for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
     if "rights" not in tables:
-        raise UsageError(f"{db} hat das alte Format (mit Vererbung), erst 'collect' ausführen.")
+        raise UsageError(
+            f"{db} hat das alte Format (mit Vererbung), erst 'collect' ausführen."
+        )
     meta = dict(con.execute("SELECT key, value FROM meta"))
-    info(f"Stand {meta['collected_at']} aus {meta.get('source', '?')}, {meta['base_dir']}, {meta['attr']} ({db})")
+    info(
+        f"Stand {meta['collected_at']} aus {meta.get('source', '?')}, {meta['base_dir']}, {meta['attr']} ({db})"
+    )
     if "owner_perm" in meta and int(meta["owner_perm"]) != active().owner:
-        info(f"Warnung: eingesammelt mit Besitzer-Recht {meta['owner_perm']}, die Rechte-Tabelle "
-             f"({active().origin}) sagt {active().owner}. Erneut 'collect' ausführen.")
+        info(
+            f"Warnung: eingesammelt mit Besitzer-Recht {meta['owner_perm']}, die Rechte-Tabelle "
+            f"({active().origin}) sagt {active().owner}. Erneut 'collect' ausführen."
+        )
     return con
 
 
@@ -147,8 +168,11 @@ def write_changes(file, changes: list) -> None:
     writer = csv.writer(file, delimiter=";", lineterminator="\n")
     writer.writerow(["path", "old", "new", "empty"])
     for change in changes:
-        empty = ",".join(name for name, value in (("old", change.old), ("new", change.new))
-                         if value == "")
+        empty = ",".join(
+            name
+            for name, value in (("old", change.old), ("new", change.new))
+            if value == ""
+        )
         writer.writerow([change.path, change.old or "", change.new or "", empty])
 
 
@@ -171,10 +195,10 @@ def write_backup(db: Path, label: str, changes: list, kind: str = "backup") -> P
             file = backup.open("x", newline="")
         except FileExistsError:
             continue
-        break
-    with file:
-        write_changes(file, changes)
-    return backup
+        with file:
+            write_changes(file, changes)
+        return backup
+    raise AssertionError("unreachable")  # itertools.count() endet nie
 
 
 def read_backup(path: str) -> list:
@@ -183,11 +207,14 @@ def read_backup(path: str) -> list:
     Backups ohne Spalte empty (ältere Versionen) kennen kein leeres Attribut,
     dort ist jedes leere Feld "kein Attribut".
     """
+
     def value(row: dict, name: str) -> str | None:
         if row[name]:
             return row[name]
         return "" if name in (row.get("empty") or "").split(",") else None
 
     with open(path, newline="") as file:
-        return [Change(row["path"], value(row, "old"), value(row, "new"))
-                for row in csv.DictReader(file, delimiter=";")]
+        return [
+            Change(row["path"], value(row, "old"), value(row, "new"))
+            for row in csv.DictReader(file, delimiter=";")
+        ]

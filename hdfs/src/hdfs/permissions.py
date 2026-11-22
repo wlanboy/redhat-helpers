@@ -64,7 +64,9 @@ class Permissions:
                 mask |= lookup[part.upper()]
             else:
                 known = ", ".join(self.names) or "keine"
-                raise UsageError(f"Unbekanntes Recht '{part}' (bekannt: {known}; Tabelle: {self.origin}).")
+                raise UsageError(
+                    f"Unbekanntes Recht '{part}' (bekannt: {known}; Tabelle: {self.origin})."
+                )
         if not 0 < mask <= MAX_PERM:
             raise UsageError(f"Recht '{value}' außerhalb 1..{MAX_PERM}.")
         return mask
@@ -84,7 +86,9 @@ class Permissions:
         parts = []
         rest = mask
         # mehr Bits zuerst, bei Gleichstand die größere Maske
-        for name, value in sorted(self.names.items(), key=lambda i: (-bin(i[1]).count("1"), -i[1])):
+        for name, value in sorted(
+            self.names.items(), key=lambda i: (-i[1].bit_count(), -i[1])
+        ):
             if rest & value == value:
                 parts.append((value, name))
                 rest &= ~value
@@ -94,7 +98,8 @@ class Permissions:
 
 DEFAULT = Permissions(
     names={"READ": 1, "READ_WRITE": 3, "ADMIN": 19},
-    owner=19, admin=19,
+    owner=19,
+    admin=19,
 )
 
 _active = DEFAULT
@@ -116,18 +121,30 @@ def from_dict(data: object, origin: str) -> Permissions:
         raise UsageError(f"{origin}: erwartet ein JSON-Objekt.")
     unknown = set(data) - {"permissions", "owner", "admin"}
     if unknown:
-        raise UsageError(f"{origin}: unbekannte Schlüssel {', '.join(sorted(unknown))}.")
+        raise UsageError(
+            f"{origin}: unbekannte Schlüssel {', '.join(sorted(unknown))}."
+        )
     names = data.get("permissions", {})
     if not isinstance(names, dict):
         raise UsageError(f"{origin}: 'permissions' muss ein Objekt Name -> Maske sein.")
     for name, mask in names.items():
         if not NAME.fullmatch(name):
-            raise UsageError(f"{origin}: ungültiger Name '{name}' (Buchstaben, Ziffern, _ und -).")
+            raise UsageError(
+                f"{origin}: ungültiger Name '{name}' (Buchstaben, Ziffern, _ und -)."
+            )
         # bool ist in Python auch ein int, true wäre sonst Maske 1
-        if isinstance(mask, bool) or not isinstance(mask, int) or not 0 < mask <= MAX_PERM:
-            raise UsageError(f"{origin}: Maske von '{name}' muss eine Zahl in 1..{MAX_PERM} sein.")
+        if (
+            isinstance(mask, bool)
+            or not isinstance(mask, int)
+            or not 0 < mask <= MAX_PERM
+        ):
+            raise UsageError(
+                f"{origin}: Maske von '{name}' muss eine Zahl in 1..{MAX_PERM} sein."
+            )
     if len({name.upper() for name in names}) != len(names):
-        raise UsageError(f"{origin}: Namen unterscheiden sich nur in Groß-/Kleinschreibung.")
+        raise UsageError(
+            f"{origin}: Namen unterscheiden sich nur in Groß-/Kleinschreibung."
+        )
     table = Permissions(names=dict(names), origin=origin)
 
     def mask_of(key: str, default: int) -> int:
@@ -142,7 +159,9 @@ def from_dict(data: object, origin: str) -> Permissions:
     owner = mask_of("owner", DEFAULT.owner)
     admin = mask_of("admin", DEFAULT.admin)
     if not 0 < owner <= MAX_PERM or not 0 < admin <= MAX_PERM:
-        raise UsageError(f"{origin}: 'owner' und 'admin' müssen in 1..{MAX_PERM} liegen.")
+        raise UsageError(
+            f"{origin}: 'owner' und 'admin' müssen in 1..{MAX_PERM} liegen."
+        )
     return Permissions(names=dict(names), owner=owner, admin=admin, origin=origin)
 
 
@@ -150,9 +169,13 @@ def load(path: Path) -> Permissions:
     try:
         data = json.loads(path.read_text())
     except OSError as error:
-        raise UsageError(f"Rechte-Tabelle {path} nicht lesbar: {error.strerror}.") from None
+        raise UsageError(
+            f"Rechte-Tabelle {path} nicht lesbar: {error.strerror}."
+        ) from None
     except json.JSONDecodeError as error:
-        raise UsageError(f"Rechte-Tabelle {path}: kein gültiges JSON ({error}).") from None
+        raise UsageError(
+            f"Rechte-Tabelle {path}: kein gültiges JSON ({error})."
+        ) from None
     return from_dict(data, str(path))
 
 

@@ -39,15 +39,25 @@ ENTRIES = {
 }
 
 # Präfix im Attributnamen -> <ns> im XML
-NAMESPACES = {"user": "USER", "trusted": "TRUSTED", "system": "SYSTEM", "security": "SECURITY", "raw": "RAW"}
+NAMESPACES = {
+    "user": "USER",
+    "trusted": "TRUSTED",
+    "system": "SYSTEM",
+    "security": "SECURITY",
+    "raw": "RAW",
+}
 
 
 def find_fsimage(directory: Path) -> Path:
     """Neuestes fsimage_<txid> im Ordner; die .md5-Dateien daneben zählen nicht."""
-    images = [p for p in directory.glob("fsimage_*") if re.fullmatch(r"fsimage_\d+", p.name)]
+    images = [
+        p for p in directory.glob("fsimage_*") if re.fullmatch(r"fsimage_\d+", p.name)
+    ]
     if not images:
-        raise UsageError(f"Kein fsimage_<txid> in {directory} (siehe hdfs.md: fsimage besorgen).")
-    return max(images, key=lambda p: int(p.name[len("fsimage_"):]))
+        raise UsageError(
+            f"Kein fsimage_<txid> in {directory} (siehe hdfs.md: fsimage besorgen)."
+        )
+    return max(images, key=lambda p: int(p.name[len("fsimage_") :]))
 
 
 def unmangle(text: str) -> str:
@@ -76,10 +86,15 @@ class _Tail:
         i = line - 1 - self.lines
         if not 0 <= i < len(lines):
             return ""
-        shown = [(line - n, lines[i - n], len(lines[i - n]) - 300) for n in range(min(i, 3), 0, -1)]
-        shown.append((line, lines[i][:column + 100], column - 300))
-        return "\n".join(f"  Zeile {n}: {'...' if start > 0 else ''}{text[max(0, start):].decode(errors='replace')}"
-                         for n, text, start in shown)
+        shown = [
+            (line - n, lines[i - n], len(lines[i - n]) - 300)
+            for n in range(min(i, 3), 0, -1)
+        ]
+        shown.append((line, lines[i][: column + 100], column - 300))
+        return "\n".join(
+            f"  Zeile {n}: {'...' if start > 0 else ''}{text[max(0, start) :].decode(errors='replace')}"
+            for n, text, start in shown
+        )
 
     def find(self, text: str) -> str:
         """Wie excerpt, für das erste Vorkommen von text in den Blöcken."""
@@ -125,7 +140,9 @@ def parse_fsimage_xml(stream: IO[bytes], base: str, attr: str, depth: int) -> di
                     if elem.tag != "version" and not elem.tag.endswith("Section"):
                         stray = (elem.tag, root.tag)
                         break
-                elif level == 3 and elem.tag not in ENTRIES.get(section.tag, {elem.tag}):
+                elif level == 3 and elem.tag not in ENTRIES.get(
+                    section.tag, {elem.tag}
+                ):
                     stray = (elem.tag, section.tag)
                     break
                 continue
@@ -140,14 +157,24 @@ def parse_fsimage_xml(stream: IO[bytes], base: str, attr: str, depth: int) -> di
             section.clear()
     except ET.ParseError as error:
         line, column = error.position
-        where = f"<{section.tag}>" if level >= 2 else f"<{root.tag}>" if level else "Dateianfang"
-        new = ET.ParseError(f"{error} (in {where})\n{tail.excerpt(line, column)}".rstrip())
+        where = (
+            f"<{section.tag}>"
+            if level >= 2
+            else f"<{root.tag}>"
+            if level
+            else "Dateianfang"
+        )
+        new = ET.ParseError(
+            f"{error} (in {where})\n{tail.excerpt(line, column)}".rstrip()
+        )
         new.code, new.position = error.code, error.position
         raise new from None
     if stray:
         tag, parent = stray
-        raise ET.ParseError(f"unerwartetes Element <{tag}> in <{parent}>, fremder Text in der Ausgabe von oiv?\n"
-                            + tail.find(f"<{tag}"))
+        raise ET.ParseError(
+            f"unerwartetes Element <{tag}> in <{parent}>, fremder Text in der Ausgabe von oiv?\n"
+            + tail.find(f"<{tag}")
+        )
 
     # Von der Wurzel zu base, dann Ebene für Ebene nach unten
     node = ROOT_ID
@@ -158,14 +185,26 @@ def parse_fsimage_xml(stream: IO[bytes], base: str, attr: str, depth: int) -> di
     nodes = {}
     current = [(base, node)]
     for _ in range(depth):
-        current = [(f"{path}/{dirs[k]}", k) for path, parent in current for k in kids.get(parent, ())]
+        current = [
+            (f"{path}/{dirs[k]}", k)
+            for path, parent in current
+            for k in kids.get(parent, ())
+        ]
         for path, inode in current:
             nodes[path] = acls.get(inode)
     return nodes
 
 
-def _collect(section: str, elem: ET.Element, ns: str, name: str,
-             dirs: dict, acls: dict, refs: list, kids: dict) -> None:
+def _collect(
+    section: str,
+    elem: ET.Element,
+    ns: str,
+    name: str,
+    dirs: dict,
+    acls: dict,
+    refs: list,
+    kids: dict,
+) -> None:
     """Einen fertigen Eintrag (Ebene 3) auswerten."""
     if section == "INodeSection" and elem.tag == "inode":
         if elem.findtext("type") == "DIRECTORY":

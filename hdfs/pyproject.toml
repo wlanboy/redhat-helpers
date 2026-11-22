@@ -6,7 +6,7 @@ readme = "hdfs.md"
 authors = [
     { name = "wlanboy", email = "wlanboy@github.com" }
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
@@ -19,6 +19,6 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pyright>=1.1.414",
-    "pytest>=8.4.2",
-    "ruff>=0.17.5",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
 ]
