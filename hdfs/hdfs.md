@@ -1,6 +1,8 @@
-# hdfs
+# hdfs-acl: ACL-Metadaten im HDFS einsammeln und migrieren
 
-Hilfsmittel rund um ACL-Metadaten (xattr `user.acl`) auf Ordnern im HDFS.
+Das Python-Tool `hdfs-acl` sammelt die ACL-Metadaten (xattr `user.acl`) der HDFS-Ordner in einer SQLite-Datenbank und migriert Rechte zwischen clientids. `add` gibt einer neuen clientid die Rechte der alten, `replace` ersetzt die alte auch als Besitzer und `remove` entfernt eine clientid überall.
+
+Ohne `--apply` oder `--generate` zeigen die ändernden Kommandos nur den Plan. Vor dem Schreiben entsteht ein Backup, das `restore` zurückspielt. Dazu kommen `test.sh`, das Testdaten anlegt, und `migrate.sh`, das eine Migration in zwei Phasen auf einem Docker-NameNode durchspielt.
 
 ## ACL-Format
 

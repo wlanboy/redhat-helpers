@@ -1,5 +1,7 @@
 # eMudhra / Sectigo: kompromittierte Intermediate-CAs sperren
 
+Diese Anleitung sperrt die acht kompromittierten Intermediate-CAs von eMudhra samt ihren Cross-Signs durch Sectigo per Ansible-Playbook in den installierten JDKs und prüft die Sperre mit einem Java-Programm. Für OpenSSL und Node.js liegen eigene Sperrdateien bei.
+
 Stand: 23.10.2026
 
 Acht Intermediate-CAs von eMudhra haben Schlüssel, die sich aus dem

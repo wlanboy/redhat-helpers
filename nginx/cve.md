@@ -1,5 +1,7 @@
 # nginx: Sicherheitsupdate vom 14.10.2026
 
+Dieses Dokument beschreibt die fünf Lücken, die nginx 1.30.6 und 1.31.7 schließen, und zeigt, wie man mit `nginx -T` prüft, ob die eigene Konfiguration betroffen ist, und unter RHEL den Patchstand über die Errata ermittelt.
+
 Stand: 26.10.2026
 
 Am 14.10.2026 hat nginx die Versionen 1.30.6 (stable) und 1.31.7
