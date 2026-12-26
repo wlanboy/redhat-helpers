@@ -1,6 +1,6 @@
 # NameNode-Zugriff auf bestimmte Rechner beschränken (hadoop-policy.xml)
 
-Diese Anleitung zeigt, wie man den RPC-Zugriff auf die NameNodes mit der Service Level Authorization auf bestimmte Rechner beschränkt. Die DataNodes bleiben für alle Clients erreichbar. Grundlage ist Hadoop 3.4.2 (siehe [versions.env](versions.env)).
+Diese Anleitung zeigt, wie man den RPC-Zugriff auf die NameNodes mit der Service Level Authorization auf bestimmte Rechner beschränkt. Die DataNodes bleiben für alle Clients erreichbar. Grundlage ist Hadoop 3.4.2 (Default von `HADOOP_VERSION` in [lib.sh](lib.sh)).
 
 ## Ausgangslage
 

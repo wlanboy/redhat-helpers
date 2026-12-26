@@ -1,0 +1,61 @@
+# redhat-helpers
+
+> Sammlung von Bash- und Python-Skripten und Anleitungen zum Einrichten und Betreiben von RHEL-9-Servern mit Podman, kind, systemd User Units und offline über Nexus installierten Diensten.
+
+Die Skripte richten Benutzer, Podman und einen kind-Cluster ein, verwalten systemd User Units und installieren PostgreSQL, Erlang/RabbitMQ und Valkey ohne root als User Units. Die Pakete kommen dabei über Nexus, die Ziel-VMs brauchen keinen Internetzugang. Dazu kommen Anleitungen zu rootless Podman, ansible-pull, einer Sperre kompromittierter eMudhra-CAs, einem nginx-Sicherheitsupdate und ein Python-Tool für HDFS-ACLs.
+
+Zielsystem ist RHEL 9. Es gibt keine gemeinsame Installation, jeder Ordner steht für sich. `scripts/create-ssh-user.sh`, `scripts/install-podman.sh`, `kind/install-kind.sh` und `rabbitmq/install-build-deps.sh` laufen als root, `scripts/show-journal-errors.sh` braucht Lesezugriff auf das System-Journal. Die Installationsskripte für PostgreSQL, RabbitMQ und Valkey laufen dagegen als normaler User und brechen unter root ab. Die Python-Tools in `unit/` laufen mit `python3` ab Version 3.9 auf dem Server, `hdfs/` startet man mit `uv run main.py <kommando>` oder `uv run hdfs-acl <kommando>`.
+
+## Befehle
+
+- `scripts/create-ssh-user.sh`: User anlegen und SSH-Key-Login einrichten (interaktiv, root)
+- `scripts/install-podman.sh`: Podman installieren, Nexus/Artifactory-Registry und eigenes Storage-Verzeichnis mit SELinux-Labeling einrichten (interaktiv, root)
+- `scripts/manage-user-units.sh`: User Units nummeriert auflisten, alle oder eine starten, stoppen, neu starten (ohne root)
+- `scripts/show-journal-errors.sh`: Journal-Einträge ab Priorität `err` für einen wählbaren Zeitraum, erst Anzahl pro Unit, dann die Einträge
+- `kind/install-kind.sh`: kind-Cluster mit Podman als Runtime einrichten, kind und kubectl per Prüfsumme installieren; `KIND_VERSION`, `KUBECTL_VERSION`, `KIND_BASE_URL`, `KUBECTL_BASE_URL` (root)
+- `python3 unit/search_env.py`: Java- und Python-Installationen suchen und in `~/.config/generateunit/environments.json` speichern
+- `python3 unit/generateunit.py`: User Unit für eine JAR oder ein Python-Skript interaktiv erzeugen
+- `python3 unit/unithelper.py <aktion> [filter]`: Aktionen `start`, `stop`, `status`, `restart`, `enable`, `disable`, `delete` auf eine, mehrere oder alle User Units
+- `python3 unit/checkunits.py [--since ZEIT] [--lines N]`: User Units auf Fehler und Warnungen prüfen, Exit-Code `0`, `1` (Warnungen) oder `2` (Fehler)
+- `postgres/build.sh`, `postgres/install.sh`: PostgreSQL-Tarball aus PGDG-RPMs bauen und nach Nexus legen bzw. auf der Runtime-VM als User Unit installieren
+- `rabbitmq/install-build-deps.sh` (root), `rabbitmq/build-erlang.sh`, `rabbitmq/prepare-runtime.sh`, `rabbitmq/install-rabbitmq.sh`: Build-Abhängigkeiten installieren, Erlang/OTP bauen, Runtime-VM prüfen, Erlang und RabbitMQ als User Unit installieren
+- `valkey/install-valkey.sh`: Valkey (jammy-Build) aus Nexus als User Unit installieren
+- `valkeycluster/install-valkeycluster.sh`: mehrere Valkey-Instanzen im Cluster-Modus als `valkey-cluster@<port>` installieren
+- `valkeycluster/cluster.sh create|check|info|nodes [host:port]`: Cluster bilden, prüfen und anzeigen
+- `tekton/clean.sh [postgres|erlang]`: PipelineRuns der Build-Pipelines löschen, ohne Argument beide; `NAMESPACE`, `KUBE_CONTEXT`, `DELETE=j`
+- `ansible/ansible-pull-ref.sh`: bei neuem Tag oder Release-Branch `ansible-pull` mit dem passenden Playbook starten, Konfiguration über Umgebungsvariablen
+- `ansible-playbook -i hosts.ini inventory/java-ports.yml`: Java-Prozesse und Listen-Ports einsammeln, Prometheus-Scrape-Targets erzeugen
+- `ansible-playbook -i ../inventory/hosts.ini eMudhra-Sectigo/blocked-certs.yml`: kompromittierte eMudhra-Intermediates in den JDKs sperren, Prüfung mit `java CheckEmudhra.java` und `java CheckEmudhraOffline.java`
+- `hdfs-acl collect|search|clients|count|show|export|add|replace|remove|restore|plan`: ACL-Metadaten aus HDFS in SQLite einsammeln, durchsuchen und zwischen clientids migrieren; `hdfs/test.sh` legt Testdaten an, `hdfs/migrate.sh` spielt eine Migration auf einem Docker-NameNode durch
+
+## Dokumentation
+
+- [readme.md](https://github.com/wlanboy/redhat-helpers/blob/main/readme.md): Übersicht der Ordner und Skripte, Nutzung
+- [podman/podman.md](https://github.com/wlanboy/redhat-helpers/blob/main/podman/podman.md): rootless Podman als User Unit (Quadlet) mit Storage unter `/opt/local` und Images aus Nexus
+- [unit/userunits.md](https://github.com/wlanboy/redhat-helpers/blob/main/unit/userunits.md): Python-Tools für systemd User Units
+- [unit/user-unit-limits.md](https://github.com/wlanboy/redhat-helpers/blob/main/unit/user-unit-limits.md): Unterschiede zwischen User Units und System Units auf RHEL 9
+- [postgres/readme.md](https://github.com/wlanboy/redhat-helpers/blob/main/postgres/readme.md): PostgreSQL als non-root, offline über Nexus, Minor- und Major-Upgrade
+- [rabbitmq/readme.md](https://github.com/wlanboy/redhat-helpers/blob/main/rabbitmq/readme.md): Erlang bauen und RabbitMQ als non-root betreiben
+- [rabbitmq/requirements.md](https://github.com/wlanboy/redhat-helpers/blob/main/rabbitmq/requirements.md): Repositories, die Nexus für Erlang und RabbitMQ bereitstellen muss
+- [rabbitmq/test.md](https://github.com/wlanboy/redhat-helpers/blob/main/rabbitmq/test.md): Test von Erlang-Build und RabbitMQ in einem UBI-9-Container
+- [valkey/readme.md](https://github.com/wlanboy/redhat-helpers/blob/main/valkey/readme.md): Valkey als non-root, offline über Nexus
+- [valkeycluster/readme.md](https://github.com/wlanboy/redhat-helpers/blob/main/valkeycluster/readme.md): Valkey-Cluster mit mehreren Instanzen pro VM
+- [tekton/readme.md](https://github.com/wlanboy/redhat-helpers/blob/main/tekton/readme.md): Tekton-Pipelines auf UBI 9 als Ersatz für die Build-VM
+- [ansible/pull.md](https://github.com/wlanboy/redhat-helpers/blob/main/ansible/pull.md): ansible-pull bei neuem Tag oder Release-Branch per systemd Timer
+- [inventory/readme.md](https://github.com/wlanboy/redhat-helpers/blob/main/inventory/readme.md): Playbook für Java-Ports und Prometheus-Scrape-Targets
+- [eMudhra-Sectigo/readme.md](https://github.com/wlanboy/redhat-helpers/blob/main/eMudhra-Sectigo/readme.md): kompromittierte eMudhra-Intermediates in JDKs, OpenSSL und Node.js sperren und prüfen
+- [nginx/cve.md](https://github.com/wlanboy/redhat-helpers/blob/main/nginx/cve.md): nginx-Sicherheitsupdate vom 14.10.2026, Prüfung mit `nginx -T` und Errata unter RHEL
+
+## HDFS
+
+- [hdfs/hdfs.md](https://github.com/wlanboy/redhat-helpers/blob/main/hdfs/hdfs.md): `hdfs-acl` mit ACL-Format, allen Kommandos, Migration in zwei Phasen, `test.sh`
+- [hdfs/add-usecases.md](https://github.com/wlanboy/redhat-helpers/blob/main/hdfs/add-usecases.md): Anwendungs- und Sonderfälle von `add`
+- [hdfs/replace-usecases.md](https://github.com/wlanboy/redhat-helpers/blob/main/hdfs/replace-usecases.md): Anwendungs- und Sonderfälle von `replace`
+- [hdfs/single.md](https://github.com/wlanboy/redhat-helpers/blob/main/hdfs/single.md): einzelner NameNode zum Testen ohne Docker
+- [hdfs/hadoop-policy.md](https://github.com/wlanboy/redhat-helpers/blob/main/hdfs/hadoop-policy.md): NameNode-RPC-Zugriff per Service Level Authorization auf bestimmte Rechner beschränken
+
+## Optional
+
+- [kind/kind-cluster-config.yaml](https://github.com/wlanboy/redhat-helpers/blob/main/kind/kind-cluster-config.yaml): kind-Konfiguration mit Registry-Mirrors für Docker Hub, registry.k8s.io und Quay
+- [valkeycluster/cluster.conf](https://github.com/wlanboy/redhat-helpers/blob/main/valkeycluster/cluster.conf): Ports und Knoten des Valkey-Clusters
+- [inventory/hosts.ini.example](https://github.com/wlanboy/redhat-helpers/blob/main/inventory/hosts.ini.example): Beispiel-Inventory für die Playbooks

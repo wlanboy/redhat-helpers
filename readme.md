@@ -97,10 +97,60 @@ VMs verteilt. Siehe [valkeycluster/readme.md](valkeycluster/readme.md).
   `https://kind.sigs.k8s.io/dl/<version>/kind-linux-<arch>` und legt es in
   diesen Ordner.
 
+### ansible/
+
+`ansible-pull-ref.sh` prüft ein Git-Repo auf einen neuen Tag oder
+Release-Branch und startet dann `ansible-pull` mit dem passenden Playbook.
+Konfiguriert wird es über Umgebungsvariablen (`REPO_URL`, `PLAYBOOK`,
+`MODE` u. a.). Die Einrichtung als systemd Timer samt Prüfung der
+Commit-Signatur beschreibt [ansible/pull.md](ansible/pull.md).
+
+### eMudhra-Sectigo/
+
+Ansible-Playbook `blocked-certs.yml`, das die kompromittierten
+Intermediate-CAs von eMudhra samt Cross-Signs durch Sectigo in den
+installierten JDKs sperrt. Dazu die Prüfprogramme `CheckEmudhra.java` und
+`CheckEmudhraOffline.java`, Sperrdateien für OpenSSL und Node.js in
+`files/` und Testzertifikate in `testdata/`. Siehe
+[eMudhra-Sectigo/readme.md](eMudhra-Sectigo/readme.md).
+
+### hdfs/
+
+Python-Tool `hdfs-acl` (uv-Projekt), das ACL-Metadaten aus HDFS in einer
+SQLite-Datenbank sammelt, durchsucht und Rechte zwischen clientids
+migriert. Dazu `test.sh` (Testdaten anlegen), `migrate.sh` (Migration auf
+einem Docker-NameNode durchspielen) und Anleitungen zu einem einzelnen
+Test-NameNode und zur Service Level Authorization. Siehe
+[hdfs/hdfs.md](hdfs/hdfs.md), [hdfs/single.md](hdfs/single.md) und
+[hdfs/hadoop-policy.md](hdfs/hadoop-policy.md).
+
+### inventory/
+
+Ansible-Playbook `java-ports.yml`, das auf allen Hosts die Java-Prozesse
+mit ihren Listen-Ports einsammelt und daraus Prometheus-Scrape-Targets
+erzeugt. `hosts.ini.example` ist das Beispiel-Inventory, das auch
+`eMudhra-Sectigo/` nutzt. Siehe [inventory/readme.md](inventory/readme.md).
+
+### nginx/
+
+Nur Dokumentation: [nginx/cve.md](nginx/cve.md) beschreibt das
+nginx-Sicherheitsupdate vom 14.10.2026 und zeigt, wie man mit `nginx -T`
+und den RHEL-Errata prüft, ob ein Server betroffen ist.
+
 ## Voraussetzungen
 
 - RHEL 9
-- root-Rechte für alle Skripte
+- root-Rechte brauchen nur `scripts/create-ssh-user.sh`,
+  `scripts/install-podman.sh`, `kind/install-kind.sh` und
+  `rabbitmq/install-build-deps.sh`; sie brechen ohne root ab.
+  `scripts/show-journal-errors.sh` braucht Lesezugriff auf das
+  System-Journal (root oder Gruppe `adm`/`systemd-journal`).
+- Als normaler User laufen `scripts/manage-user-units.sh` (gegen
+  `systemctl --user`) und die Installer für PostgreSQL, RabbitMQ und Valkey
+  (`postgres/build.sh`, `postgres/install.sh`, `rabbitmq/build-erlang.sh`,
+  `rabbitmq/prepare-runtime.sh`, `rabbitmq/install-rabbitmq.sh`,
+  `valkey/install-valkey.sh`, `valkeycluster/install-valkeycluster.sh`).
+  Diese Installer brechen unter root ab.
 
 ## Nutzung
 
